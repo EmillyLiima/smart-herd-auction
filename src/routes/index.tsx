@@ -736,33 +736,83 @@ function DetailScreen({
 }
 
 // ---------- My Bids ----------
-function MyBidsScreen({ bids, animals }: { bids: Bid[]; animals: Animal[] }) {
-  if (bids.length === 0) {
-    return <EmptyState icon={<IconGavel />} title="Nenhum lance ainda" subtitle="Seus lances aparecerão aqui." />;
-  }
+function MyBidsScreen({
+  bids,
+  animals,
+  onGoHome,
+}: {
+  bids: Bid[];
+  animals: Animal[];
+  onGoHome: () => void;
+}) {
+  const counts = {
+    "em leilão": bids.filter((b) => b.status === "em leilão").length,
+    arrematado: bids.filter((b) => b.status === "arrematado").length,
+    perdido: bids.filter((b) => b.status === "perdido").length,
+  };
+
   return (
-    <div className="p-4 space-y-3">
-      {bids.map((b) => {
-        const a = animals.find((x) => x.id === b.animalId);
-        if (!a) return null;
-        const color =
-          b.status === "arrematado" ? "#15803d" : b.status === "perdido" ? "#b91c1c" : "#a16207";
-        const bg =
-          b.status === "arrematado" ? "#dcfce7" : b.status === "perdido" ? "#fee2e2" : "#fef9c3";
-        return (
-          <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
-              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
-              <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
-            </div>
-            <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ color, backgroundColor: bg }}>
-              {b.status}
-            </span>
+    <div className="p-4 space-y-4">
+      <p className="text-sm text-stone-500 -mt-1">Acompanhe seus leilões</p>
+
+      <div className="grid grid-cols-3 rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden">
+        <BidStat color="#d97706" label="Em leilão" value={counts["em leilão"]} />
+        <BidStat color={PRIMARY} label="Arrematados" value={counts.arrematado} divider />
+        <BidStat color="#dc2626" label="Perdidos" value={counts.perdido} divider />
+      </div>
+
+      {bids.length === 0 ? (
+        <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-stone-400">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
           </div>
-        );
-      })}
+          <div className="font-semibold text-stone-800">Nenhum lance realizado</div>
+          <div className="text-sm text-stone-500 mt-1">Comece a dar lances nos leilões ativos</div>
+          <button
+            onClick={onGoHome}
+            className="mt-5 rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Ver leilões ativos
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {bids.map((b) => {
+            const a = animals.find((x) => x.id === b.animalId);
+            if (!a) return null;
+            const color =
+              b.status === "arrematado" ? "#15803d" : b.status === "perdido" ? "#b91c1c" : "#a16207";
+            const bg =
+              b.status === "arrematado" ? "#dcfce7" : b.status === "perdido" ? "#fee2e2" : "#fef9c3";
+            return (
+              <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+                <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+                  <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
+                  <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
+                </div>
+                <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ color, backgroundColor: bg }}>
+                  {b.status}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BidStat({ color, label, value, divider }: { color: string; label: string; value: number; divider?: boolean }) {
+  return (
+    <div className={`py-3 px-2 text-center ${divider ? "border-l border-stone-200" : ""}`}>
+      <div className="text-2xl font-bold" style={{ color }}>{value}</div>
+      <div className="flex items-center justify-center gap-1 text-[11px] text-stone-600 mt-0.5">
+        <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+        {label}
+      </div>
     </div>
   );
 }
