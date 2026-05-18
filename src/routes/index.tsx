@@ -1116,6 +1116,7 @@ function AddCardScreen({ onSave }: { onSave: (c: Omit<Card, "id">) => void }) {
       last4: digits.slice(-4),
       holder: f.holder || "—",
       exp: f.exp || "00/00",
+      number: f.number,
     });
   };
 
