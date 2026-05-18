@@ -14,7 +14,10 @@ type View =
   | { name: "detail"; animalId: number }
   | { name: "addAnimal" }
   | { name: "editProfile" }
-  | { name: "addCard" };
+  | { name: "addCard" }
+  | { name: "editCard"; cardId: number }
+  | { name: "changePassword" }
+  | { name: "purchaseHistory" };
 
 type Animal = {
   id: number;
@@ -43,6 +46,15 @@ type Bid = {
   paid: boolean;
 };
 
+type Address = {
+  street: string;
+  number: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  zip: string;
+};
+
 type User = {
   fullName: string;
   email: string;
@@ -50,6 +62,8 @@ type User = {
   cpf: string;
   city: string;
   state: string;
+  avatar: string;
+  address: Address;
 };
 
 type Card = {
@@ -58,6 +72,7 @@ type Card = {
   last4: string;
   holder: string;
   exp: string;
+  number: string;
 };
 
 // ---------- Data ----------
@@ -225,8 +240,19 @@ function Index() {
             <ProfileScreen
               user={user}
               cards={cards}
+              bids={bids}
+              animals={animals}
               onEdit={() => setView({ name: "editProfile" })}
               onAddCard={() => setView({ name: "addCard" })}
+              onEditCard={(id) => setView({ name: "editCard", cardId: id })}
+              onRemoveCard={(id) => {
+                setCards((cs) => cs.filter((c) => c.id !== id));
+                showToast("Cartão removido.");
+              }}
+              onGoTab={(t) => setView({ name: "tab", tab: t })}
+              onPurchaseHistory={() => setView({ name: "purchaseHistory" })}
+              onChangePassword={() => setView({ name: "changePassword" })}
+              onAvatarChange={(url) => setUser({ ...user, avatar: url })}
               onLogout={() => {
                 setUser(null);
                 setView({ name: "auth" });
@@ -300,6 +326,35 @@ function Index() {
               }}
             />
           )}
+
+          {view.name === "editCard" && (
+            <EditCardScreen
+              card={cards.find((c) => c.id === view.cardId)!}
+              onSave={(updated) => {
+                setCards((cs) => cs.map((c) => (c.id === view.cardId ? { ...c, ...updated } : c)));
+                showToast("Cartão atualizado.");
+                setView({ name: "tab", tab: "profile" });
+              }}
+              onRemove={() => {
+                setCards((cs) => cs.filter((c) => c.id !== view.cardId));
+                showToast("Cartão removido.");
+                setView({ name: "tab", tab: "profile" });
+              }}
+            />
+          )}
+
+          {view.name === "changePassword" && (
+            <ChangePasswordScreen
+              onSave={() => {
+                showToast("Senha alterada com sucesso!");
+                setView({ name: "tab", tab: "profile" });
+              }}
+            />
+          )}
+
+          {view.name === "purchaseHistory" && (
+            <PurchaseHistoryScreen bids={bids} animals={animals} />
+          )}
         </main>
 
         {view.name !== "auth" && (
@@ -336,6 +391,9 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "addAnimal") return "Cadastrar animal";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
+  if (view.name === "editCard") return "Editar cartão";
+  if (view.name === "changePassword") return "Alterar senha";
+  if (view.name === "purchaseHistory") return "Histórico de compras";
   return "agrobov";
 }
 
@@ -434,6 +492,15 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
       cpf: form.cpf || "000.000.000-00",
       city: form.city || "—",
       state: form.state || "—",
+      avatar: "",
+      address: {
+        street: "",
+        number: "",
+        neighborhood: "",
+        city: form.city || "",
+        state: form.state || "",
+        zip: "",
+      },
     });
   };
 
@@ -967,67 +1034,171 @@ function AddAnimalScreen({
 function ProfileScreen({
   user,
   cards,
+  bids,
+  animals,
   onEdit,
   onAddCard,
+  onEditCard,
+  onRemoveCard,
+  onGoTab,
+  onPurchaseHistory,
+  onChangePassword,
+  onAvatarChange,
   onLogout,
 }: {
   user: User;
   cards: Card[];
+  bids: Bid[];
+  animals: Animal[];
   onEdit: () => void;
   onAddCard: () => void;
+  onEditCard: (id: number) => void;
+  onRemoveCard: (id: number) => void;
+  onGoTab: (t: Tab) => void;
+  onPurchaseHistory: () => void;
+  onChangePassword: () => void;
+  onAvatarChange: (url: string) => void;
   onLogout: () => void;
 }) {
+  const onAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => onAvatarChange(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const purchases = bids.filter((b) => b.paid).length;
+  const myAnimalsCount = animals.filter((a) => a.seller === user.fullName).length;
+
   return (
     <div className="p-4 space-y-4">
-      <div className="rounded-xl border border-stone-200 bg-white p-4 flex items-center gap-3">
-        <div
-          className="h-14 w-14 rounded-full flex items-center justify-center text-white text-xl font-bold"
-          style={{ backgroundColor: PRIMARY }}
-        >
-          {user.fullName.charAt(0).toUpperCase()}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-stone-800 truncate">{user.fullName}</div>
-          <div className="text-xs text-stone-500 truncate">{user.email}</div>
+      {/* Avatar card */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col items-center text-center">
+          <div className="relative">
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt="Avatar"
+                className="h-24 w-24 rounded-full object-cover ring-4 ring-stone-100"
+              />
+            ) : (
+              <div
+                className="h-24 w-24 rounded-full flex items-center justify-center text-white text-3xl font-bold ring-4 ring-stone-100"
+                style={{ backgroundColor: PRIMARY }}
+              >
+                {user.fullName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <label
+              className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full text-white flex items-center justify-center shadow-md cursor-pointer"
+              style={{ backgroundColor: PRIMARY }}
+              aria-label="Trocar foto"
+            >
+              <input type="file" accept="image/*" className="hidden" onChange={onAvatarFile} />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </label>
+          </div>
+          <div className="mt-3 font-bold text-stone-800 text-lg">{user.fullName}</div>
+          <div className="text-xs text-stone-500">{user.email}</div>
+          <button
+            onClick={onEdit}
+            className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white shadow"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Editar perfil
+          </button>
         </div>
       </div>
 
-      <Section title="Dados pessoais">
+      {/* Quick access */}
+      <div className="grid grid-cols-3 gap-2">
+        <QuickAction icon={<IconGavel />} label="Meus lances" badge={bids.length} onClick={() => onGoTab("bids")} />
+        <QuickAction icon={<IconCow />} label="Meus animais" badge={myAnimalsCount} onClick={() => onGoTab("myanimals")} />
+        <QuickAction icon={<IconHistory />} label="Compras" badge={purchases} onClick={onPurchaseHistory} />
+      </div>
+
+      {/* Personal info */}
+      <SectionWithIcon title="Dados pessoais" icon={<IconUser />}>
+        <Info k="Nome" v={user.fullName} />
+        <Info k="E-mail" v={user.email} />
         <Info k="Telefone" v={user.phone} />
         <Info k="CPF" v={user.cpf} />
-        <Info k="Cidade" v={`${user.city} / ${user.state}`} />
-        <button
-          onClick={onEdit}
-          className="mt-3 w-full rounded-lg border border-stone-200 py-2 text-sm font-medium hover:bg-stone-50"
-        >
-          Editar perfil
-        </button>
-      </Section>
+      </SectionWithIcon>
 
-      <Section title="Métodos de pagamento">
+      {/* Address */}
+      <SectionWithIcon title="Endereço" icon={<IconPin />}>
+        {user.address.street || user.address.city ? (
+          <>
+            <Info k="Rua" v={`${user.address.street || "—"}${user.address.number ? ", " + user.address.number : ""}`} />
+            <Info k="Bairro" v={user.address.neighborhood || "—"} />
+            <Info k="Cidade" v={`${user.address.city || "—"} / ${user.address.state || "—"}`} />
+            <Info k="CEP" v={user.address.zip || "—"} />
+          </>
+        ) : (
+          <p className="text-sm text-stone-500">Nenhum endereço cadastrado. Toque em "Editar perfil" para adicionar.</p>
+        )}
+      </SectionWithIcon>
+
+      {/* Payment methods */}
+      <SectionWithIcon title="Métodos de pagamento" icon={<IconCard />}>
         {cards.length === 0 ? (
           <p className="text-sm text-stone-500">Nenhum cartão cadastrado.</p>
         ) : (
           <div className="space-y-2">
             {cards.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-lg border border-stone-200 p-3">
-                <div>
-                  <div className="text-sm font-semibold text-stone-800">{c.brand} •••• {c.last4}</div>
-                  <div className="text-xs text-stone-500">{c.holder} · val. {c.exp}</div>
+              <div key={c.id} className="rounded-lg border border-stone-200 p-3">
+                <div className="flex items-center gap-3">
+                  <BrandBadge brand={c.brand} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-stone-800">
+                      {c.brand} **** {c.last4}
+                    </div>
+                    <div className="text-xs text-stone-500 truncate">
+                      {c.holder} · val. {c.exp}
+                    </div>
+                  </div>
                 </div>
-                <span className="text-xs text-stone-400">salvo</span>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    onClick={() => onEditCard(c.id)}
+                    className="flex-1 rounded-md border border-stone-200 py-1.5 text-xs font-medium hover:bg-stone-50"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (confirm(`Remover cartão ${c.brand} **** ${c.last4}?`)) onRemoveCard(c.id);
+                    }}
+                    className="flex-1 rounded-md border border-red-200 text-red-600 py-1.5 text-xs font-medium hover:bg-red-50"
+                  >
+                    Remover
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
         <button
           onClick={onAddCard}
-          className="mt-3 w-full rounded-lg py-2 text-sm font-semibold text-white"
+          className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white"
           style={{ backgroundColor: PRIMARY }}
         >
           + Adicionar cartão de crédito
         </button>
-      </Section>
+      </SectionWithIcon>
+
+      {/* Security */}
+      <SectionWithIcon title="Segurança" icon={<IconLock />}>
+        <button
+          onClick={onChangePassword}
+          className="w-full flex items-center justify-between rounded-lg border border-stone-200 px-3 py-3 text-sm hover:bg-stone-50"
+        >
+          <span className="font-medium text-stone-800">Alterar senha</span>
+          <span className="text-stone-400">›</span>
+        </button>
+      </SectionWithIcon>
 
       <button
         onClick={onLogout}
@@ -1039,26 +1210,170 @@ function ProfileScreen({
   );
 }
 
+function QuickAction({ icon, label, badge, onClick }: { icon: React.ReactNode; label: string; badge: number; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="relative flex flex-col items-center justify-center gap-1 rounded-xl border border-stone-200 bg-white p-3 shadow-sm hover:shadow-md transition"
+    >
+      <div className="text-stone-700" style={{ color: PRIMARY }}>{icon}</div>
+      <div className="text-[11px] font-medium text-stone-700 text-center leading-tight">{label}</div>
+      {badge > 0 && (
+        <span
+          className="absolute top-1.5 right-1.5 text-[10px] font-bold text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center"
+          style={{ backgroundColor: PRIMARY }}
+        >
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function BrandBadge({ brand }: { brand: string }) {
+  const colors: Record<string, string> = {
+    Visa: "#1a1f71",
+    Mastercard: "#eb001b",
+    Amex: "#2e77bb",
+  };
+  return (
+    <div
+      className="h-9 w-12 rounded-md text-white text-[10px] font-bold flex items-center justify-center"
+      style={{ backgroundColor: colors[brand] ?? "#44403c" }}
+    >
+      {brand.toUpperCase()}
+    </div>
+  );
+}
+
+function SectionWithIcon({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-stone-200 bg-white p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <span style={{ color: PRIMARY }}>{icon}</span>
+        <div className="text-sm font-semibold text-stone-800">{title}</div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function EditProfileScreen({ user, onSave }: { user: User; onSave: (u: User) => void }) {
   const [f, setF] = useState<User>(user);
-  const upd = (k: keyof User) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const upd = (k: keyof Omit<User, "address" | "avatar">) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF((p) => ({ ...p, [k]: e.target.value }));
+  const updAddr = (k: keyof Address) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, address: { ...p.address, [k]: e.target.value } }));
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(f);
+        onSave({
+          ...f,
+          city: f.address.city || f.city,
+          state: f.address.state || f.state,
+        });
       }}
-      className="p-4 space-y-3"
+      className="p-4 space-y-4"
     >
-      <Field label="Nome completo" value={f.fullName} onChange={upd("fullName")} required />
-      <Field label="E-mail" type="email" value={f.email} onChange={upd("email")} required />
-      <Field label="Telefone" value={f.phone} onChange={upd("phone")} />
-      <Field label="CPF" value={f.cpf} onChange={upd("cpf")} />
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Cidade" value={f.city} onChange={upd("city")} />
-        <Field label="Estado" value={f.state} onChange={upd("state")} />
+      <SectionWithIcon title="Dados pessoais" icon={<IconUser />}>
+        <div className="space-y-3">
+          <Field label="Nome completo" value={f.fullName} onChange={upd("fullName")} required />
+          <Field label="E-mail" type="email" value={f.email} onChange={upd("email")} required />
+          <Field label="Telefone" value={f.phone} onChange={upd("phone")} />
+          <Field label="CPF" value={f.cpf} onChange={upd("cpf")} />
+        </div>
+      </SectionWithIcon>
+
+      <SectionWithIcon title="Endereço" icon={<IconPin />}>
+        <div className="space-y-3">
+          <div className="grid grid-cols-[1fr_90px] gap-3">
+            <Field label="Rua" value={f.address.street} onChange={updAddr("street")} />
+            <Field label="Número" value={f.address.number} onChange={updAddr("number")} />
+          </div>
+          <Field label="Bairro" value={f.address.neighborhood} onChange={updAddr("neighborhood")} />
+          <div className="grid grid-cols-[1fr_90px] gap-3">
+            <Field label="Cidade" value={f.address.city} onChange={updAddr("city")} />
+            <Field label="UF" value={f.address.state} onChange={updAddr("state")} />
+          </div>
+          <Field label="CEP" value={f.address.zip} onChange={updAddr("zip")} placeholder="00000-000" />
+        </div>
+      </SectionWithIcon>
+
+      <button
+        type="submit"
+        className="w-full rounded-lg py-3 font-semibold text-white shadow"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Salvar alterações
+      </button>
+    </form>
+  );
+}
+
+function EditCardScreen({
+  card,
+  onSave,
+  onRemove,
+}: {
+  card: Card;
+  onSave: (c: Omit<Card, "id">) => void;
+  onRemove: () => void;
+}) {
+  const [f, setF] = useState({ number: card.number, holder: card.holder, exp: card.exp, cvv: "" });
+  const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const brandFor = (n: string) => {
+    const d = n.replace(/\s/g, "");
+    if (d.startsWith("4")) return "Visa";
+    if (d.startsWith("5")) return "Mastercard";
+    if (d.startsWith("3")) return "Amex";
+    return "Cartão";
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = f.number.replace(/\s/g, "");
+    onSave({
+      brand: brandFor(f.number),
+      last4: digits.slice(-4),
+      holder: f.holder,
+      exp: f.exp,
+      number: f.number,
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="p-4 space-y-3">
+      <div
+        className="rounded-2xl p-4 text-white shadow-lg"
+        style={{ background: `linear-gradient(135deg, ${PRIMARY}, #5a8f4d)` }}
+      >
+        <div className="text-xs opacity-80">Cartão de crédito</div>
+        <div className="mt-6 text-lg tracking-widest font-mono">
+          {f.number || "•••• •••• •••• ••••"}
+        </div>
+        <div className="mt-4 flex justify-between text-xs">
+          <div>
+            <div className="opacity-70">Titular</div>
+            <div className="font-semibold uppercase">{f.holder || "NOME COMPLETO"}</div>
+          </div>
+          <div>
+            <div className="opacity-70">Validade</div>
+            <div className="font-semibold">{f.exp || "MM/AA"}</div>
+          </div>
+        </div>
       </div>
+
+      <Field label="Número do cartão" value={f.number} onChange={upd("number")} required />
+      <Field label="Nome impresso" value={f.holder} onChange={upd("holder")} required />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Validade" value={f.exp} onChange={upd("exp")} placeholder="MM/AA" />
+        <Field label="CVV" value={f.cvv} onChange={upd("cvv")} placeholder="123" />
+      </div>
+
       <button
         type="submit"
         className="w-full rounded-lg py-3 font-semibold text-white"
@@ -1066,7 +1381,93 @@ function EditProfileScreen({ user, onSave }: { user: User; onSave: (u: User) => 
       >
         Salvar alterações
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (confirm("Remover este cartão?")) onRemove();
+        }}
+        className="w-full rounded-lg border border-red-200 text-red-600 py-3 text-sm font-medium hover:bg-red-50"
+      >
+        Remover cartão
+      </button>
     </form>
+  );
+}
+
+function ChangePasswordScreen({ onSave }: { onSave: () => void }) {
+  const [f, setF] = useState({ current: "", next: "", confirm: "" });
+  const [err, setErr] = useState("");
+  const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    if (f.next.length < 6) return setErr("A nova senha deve ter ao menos 6 caracteres.");
+    if (f.next !== f.confirm) return setErr("As senhas não coincidem.");
+    onSave();
+  };
+
+  return (
+    <form onSubmit={submit} className="p-4 space-y-4">
+      <SectionWithIcon title="Alterar senha" icon={<IconLock />}>
+        <div className="space-y-3">
+          <Field label="Senha atual" type="password" value={f.current} onChange={upd("current")} required />
+          <Field label="Nova senha" type="password" value={f.next} onChange={upd("next")} required />
+          <Field label="Confirmar nova senha" type="password" value={f.confirm} onChange={upd("confirm")} required />
+          {err && <div className="text-xs text-red-600">{err}</div>}
+          <p className="text-xs text-stone-500">
+            Use ao menos 6 caracteres com letras e números para mais segurança.
+          </p>
+        </div>
+      </SectionWithIcon>
+      <button
+        type="submit"
+        className="w-full rounded-lg py-3 font-semibold text-white shadow"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Salvar nova senha
+      </button>
+    </form>
+  );
+}
+
+function PurchaseHistoryScreen({ bids, animals }: { bids: Bid[]; animals: Animal[] }) {
+  const paid = bids.filter((b) => b.paid);
+  if (paid.length === 0) {
+    return <EmptyState icon={<IconHistory />} title="Nenhuma compra ainda" subtitle="Animais arrematados e pagos aparecerão aqui." />;
+  }
+  const total = paid.reduce((s, b) => s + b.amount, 0);
+  return (
+    <div className="p-4 space-y-3">
+      <div className="rounded-xl border border-stone-200 bg-white p-4 flex items-center justify-between">
+        <div>
+          <div className="text-xs uppercase text-stone-500">Total investido</div>
+          <div className="text-xl font-bold" style={{ color: PRIMARY }}>{fmt(total)}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-xs uppercase text-stone-500">Compras</div>
+          <div className="text-xl font-bold text-stone-800">{paid.length}</div>
+        </div>
+      </div>
+      {paid.map((b) => {
+        const a = animals.find((x) => x.id === b.animalId);
+        if (!a) return null;
+        return (
+          <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
+              <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
+            </div>
+            <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase text-white" style={{ backgroundColor: PRIMARY }}>
+              pago
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1092,6 +1493,7 @@ function AddCardScreen({ onSave }: { onSave: (c: Omit<Card, "id">) => void }) {
       last4: digits.slice(-4),
       holder: f.holder || "—",
       exp: f.exp || "00/00",
+      number: f.number,
     });
   };
 
@@ -1220,4 +1622,16 @@ function IconCow() {
 }
 function IconUser() {
   return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>);
+}
+function IconHistory() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>);
+}
+function IconPin() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>);
+}
+function IconCard() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>);
+}
+function IconLock() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>);
 }
