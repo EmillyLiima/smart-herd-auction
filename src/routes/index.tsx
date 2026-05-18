@@ -326,6 +326,35 @@ function Index() {
               }}
             />
           )}
+
+          {view.name === "editCard" && (
+            <EditCardScreen
+              card={cards.find((c) => c.id === view.cardId)!}
+              onSave={(updated) => {
+                setCards((cs) => cs.map((c) => (c.id === view.cardId ? { ...c, ...updated } : c)));
+                showToast("Cartão atualizado.");
+                setView({ name: "tab", tab: "profile" });
+              }}
+              onRemove={() => {
+                setCards((cs) => cs.filter((c) => c.id !== view.cardId));
+                showToast("Cartão removido.");
+                setView({ name: "tab", tab: "profile" });
+              }}
+            />
+          )}
+
+          {view.name === "changePassword" && (
+            <ChangePasswordScreen
+              onSave={() => {
+                showToast("Senha alterada com sucesso!");
+                setView({ name: "tab", tab: "profile" });
+              }}
+            />
+          )}
+
+          {view.name === "purchaseHistory" && (
+            <PurchaseHistoryScreen bids={bids} animals={animals} />
+          )}
         </main>
 
         {view.name !== "auth" && (
