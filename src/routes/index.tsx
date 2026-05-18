@@ -1,243 +1,477 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import logo from "@/assets/agrobov-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Screen = "auth" | "home" | "detail" | "payment" | "delivery";
+// ---------- Types ----------
+type Tab = "home" | "bids" | "myanimals" | "profile";
+type View =
+  | { name: "auth" }
+  | { name: "tab"; tab: Tab }
+  | { name: "detail"; animalId: number }
+  | { name: "addAnimal" }
+  | { name: "editProfile" }
+  | { name: "addCard" };
 
 type Animal = {
   id: number;
   name: string;
   breed: string;
-  weight: number;
   age: number;
+  weight: number;
   price: number;
   image: string;
+  location: string;
+  seller: string;
+  farm: string;
+  description: string;
+  health: {
+    vaccines: string[];
+    medications: string[];
+    notes: string;
+  };
 };
 
-const ANIMALS: Animal[] = [
+type Bid = {
+  id: number;
+  animalId: number;
+  amount: number;
+  status: "em leilão" | "arrematado" | "perdido";
+  paid: boolean;
+};
+
+type User = {
+  fullName: string;
+  email: string;
+  phone: string;
+  cpf: string;
+  city: string;
+  state: string;
+};
+
+type Card = {
+  id: number;
+  brand: string;
+  last4: string;
+  holder: string;
+  exp: string;
+};
+
+// ---------- Data ----------
+const SEED_ANIMALS: Animal[] = [
   {
     id: 1,
     name: "Touro Nelore",
     breed: "Nelore",
-    weight: 720,
     age: 4,
+    weight: 720,
     price: 8500,
-    image:
-      "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
+    location: "Ribeirão Preto, SP",
+    seller: "Carlos Mendes",
+    farm: "Fazenda Boa Vista",
+    description: "Reprodutor puro de origem, excelente padrão racial.",
+    health: {
+      vaccines: ["Aftosa", "Brucelose", "Raiva"],
+      medications: ["Vermífugo (jan/26)"],
+      notes: "Animal saudável, sem histórico de doenças.",
+    },
   },
   {
     id: 2,
     name: "Vaca Girolando",
     breed: "Girolando",
-    weight: 540,
     age: 5,
+    weight: 540,
     price: 6200,
-    image:
-      "https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=800&q=80",
+    location: "Uberaba, MG",
+    seller: "Ana Souza",
+    farm: "Fazenda Bela Vista",
+    description: "Boa produtora de leite, dócil e adaptada.",
+    health: {
+      vaccines: ["Aftosa", "Brucelose"],
+      medications: ["Antiparasitário"],
+      notes: "Produção média de 22L/dia.",
+    },
   },
   {
     id: 3,
     name: "Bezerro Angus",
     breed: "Angus",
-    weight: 280,
     age: 1,
+    weight: 280,
     price: 4100,
-    image:
-      "https://images.unsplash.com/photo-1605191240745-99cef9817be8?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1605191240745-99cef9817be8?w=800&q=80",
+    location: "Bagé, RS",
+    seller: "João Pereira",
+    farm: "Estância Pampas",
+    description: "Bezerro de excelente genética para corte.",
+    health: {
+      vaccines: ["Aftosa", "Clostridioses"],
+      medications: [],
+      notes: "Recém desmamado.",
+    },
   },
   {
     id: 4,
     name: "Touro Brahman",
     breed: "Brahman",
-    weight: 810,
     age: 5,
+    weight: 810,
     price: 9800,
-    image:
-      "https://images.unsplash.com/photo-1583952077630-66deba554c1d?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1583952077630-66deba554c1d?w=800&q=80",
+    location: "Goiânia, GO",
+    seller: "Roberto Lima",
+    farm: "Fazenda Cerrado",
+    description: "Touro rústico, ótimo para cruzamento industrial.",
+    health: {
+      vaccines: ["Aftosa", "Brucelose", "IBR/BVD"],
+      medications: ["Vitamina ADE"],
+      notes: "Em ótima condição corporal.",
+    },
   },
   {
     id: 5,
     name: "Vaca Holandesa",
     breed: "Holandesa",
-    weight: 600,
     age: 4,
+    weight: 600,
     price: 7300,
-    image:
-      "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?w=800&q=80",
+    image: "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?w=800&q=80",
+    location: "Castro, PR",
+    seller: "Marcos Silva",
+    farm: "Sítio Leite Puro",
+    description: "Alta produção leiteira, segunda cria.",
+    health: {
+      vaccines: ["Aftosa", "Brucelose", "Raiva"],
+      medications: ["Mineralização"],
+      notes: "Produção 30L/dia.",
+    },
   },
 ];
 
 const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+const PRIMARY = "#336A29";
+
+// ---------- Root ----------
 function Index() {
-  const [screen, setScreen] = useState<Screen>("auth");
-  const [user, setUser] = useState<string>("");
-  const [selected, setSelected] = useState<Animal | null>(null);
-  const [finalPrice, setFinalPrice] = useState(0);
+  const [view, setView] = useState<View>({ name: "auth" });
+  const [user, setUser] = useState<User | null>(null);
+  const [animals, setAnimals] = useState<Animal[]>(SEED_ANIMALS);
+  const [bids, setBids] = useState<Bid[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [toast, setToast] = useState<string>("");
+
+  const showToast = (m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(""), 2200);
+  };
+
+  const goTab = (tab: Tab) => setView({ name: "tab", tab });
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      <div className="mx-auto max-w-md min-h-screen bg-white shadow-xl flex flex-col">
-        {screen !== "auth" && (
-          <Header
-            user={user}
-            onHome={() => setScreen("home")}
-            onLogout={() => {
-              setUser("");
-              setScreen("auth");
-            }}
+    <div className="min-h-screen bg-stone-100">
+      <div className="mx-auto max-w-md min-h-screen bg-white shadow-xl flex flex-col relative">
+        {view.name !== "auth" && (
+          <AppHeader
+            title={titleFor(view, animals)}
+            showBack={view.name !== "tab"}
+            onBack={() => setView({ name: "tab", tab: "home" })}
           />
         )}
-        <main className="flex-1">
-          {screen === "auth" && (
+
+        <main className="flex-1 pb-20">
+          {view.name === "auth" && (
             <AuthScreen
-              onLogin={(name) => {
-                setUser(name);
-                setScreen("home");
+              onAuth={(u) => {
+                setUser(u);
+                setView({ name: "tab", tab: "home" });
               }}
             />
           )}
-          {screen === "home" && (
+
+          {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
-              onSelect={(a) => {
-                setSelected(a);
-                setScreen("detail");
+              animals={animals}
+              onSelect={(a) => setView({ name: "detail", animalId: a.id })}
+            />
+          )}
+
+          {view.name === "tab" && view.tab === "bids" && (
+            <MyBidsScreen bids={bids} animals={animals} />
+          )}
+
+          {view.name === "tab" && view.tab === "myanimals" && (
+            <MyAnimalsScreen
+              user={user}
+              animals={animals}
+              onAdd={() => setView({ name: "addAnimal" })}
+            />
+          )}
+
+          {view.name === "tab" && view.tab === "profile" && user && (
+            <ProfileScreen
+              user={user}
+              cards={cards}
+              onEdit={() => setView({ name: "editProfile" })}
+              onAddCard={() => setView({ name: "addCard" })}
+              onLogout={() => {
+                setUser(null);
+                setView({ name: "auth" });
               }}
             />
           )}
-          {screen === "detail" && selected && (
+
+          {view.name === "detail" && (
             <DetailScreen
-              animal={selected}
-              onBid={(price) => {
-                setFinalPrice(price);
-                setScreen("payment");
+              animal={animals.find((a) => a.id === view.animalId)!}
+              bids={bids}
+              onBid={(amount) => {
+                const newBid: Bid = {
+                  id: Date.now(),
+                  animalId: view.animalId,
+                  amount,
+                  status: "em leilão",
+                  paid: false,
+                };
+                setBids((b) => [newBid, ...b]);
+                setAnimals((all) =>
+                  all.map((a) =>
+                    a.id === view.animalId ? { ...a, price: amount } : a,
+                  ),
+                );
+                showToast("Lance registrado com sucesso!");
+                return newBid.id;
+              }}
+              onPaid={(bidId) => {
+                setBids((b) =>
+                  b.map((x) =>
+                    x.id === bidId
+                      ? { ...x, paid: true, status: "arrematado" }
+                      : x,
+                  ),
+                );
+                showToast("Pagamento confirmado! Animal arrematado.");
+                setView({ name: "tab", tab: "bids" });
               }}
             />
           )}
-          {screen === "payment" && selected && (
-            <PaymentScreen
-              animal={selected}
-              price={finalPrice}
-              onPaid={() => setScreen("delivery")}
+
+          {view.name === "addAnimal" && (
+            <AddAnimalScreen
+              user={user}
+              onSave={(a) => {
+                setAnimals((all) => [{ ...a, id: Date.now() }, ...all]);
+                showToast("Animal cadastrado para leilão!");
+                setView({ name: "tab", tab: "myanimals" });
+              }}
             />
           )}
-          {screen === "delivery" && selected && (
-            <DeliveryScreen
-              animal={selected}
-              onBack={() => setScreen("home")}
+
+          {view.name === "editProfile" && user && (
+            <EditProfileScreen
+              user={user}
+              onSave={(u) => {
+                setUser(u);
+                showToast("Perfil atualizado!");
+                setView({ name: "tab", tab: "profile" });
+              }}
+            />
+          )}
+
+          {view.name === "addCard" && (
+            <AddCardScreen
+              onSave={(c) => {
+                setCards((cs) => [...cs, { ...c, id: Date.now() }]);
+                showToast("Cartão salvo com segurança.");
+                setView({ name: "tab", tab: "profile" });
+              }}
             />
           )}
         </main>
+
+        {view.name !== "auth" && (
+          <BottomNav
+            current={view.name === "tab" ? view.tab : null}
+            onChange={goTab}
+          />
+        )}
+
+        {toast && (
+          <div
+            className="fixed left-1/2 bottom-24 -translate-x-1/2 rounded-full px-4 py-2 text-sm text-white shadow-lg z-50"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            {toast}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function Header({
-  user,
-  onHome,
-  onLogout,
+function titleFor(view: View, animals: Animal[]): string {
+  if (view.name === "tab") {
+    return {
+      home: "Animais em leilão",
+      bids: "Meus lances",
+      myanimals: "Meus animais",
+      profile: "Perfil",
+    }[view.tab];
+  }
+  if (view.name === "detail")
+    return animals.find((a) => a.id === view.animalId)?.name ?? "Detalhes";
+  if (view.name === "addAnimal") return "Cadastrar animal";
+  if (view.name === "editProfile") return "Editar perfil";
+  if (view.name === "addCard") return "Adicionar cartão";
+  return "agrobov";
+}
+
+// ---------- Header / Nav ----------
+function AppHeader({
+  title,
+  showBack,
+  onBack,
 }: {
-  user: string;
-  onHome: () => void;
-  onLogout: () => void;
+  title: string;
+  showBack: boolean;
+  onBack: () => void;
 }) {
   return (
     <header
-      className="flex items-center justify-between px-4 py-3 text-white"
-      style={{ backgroundColor: "#336A29" }}
+      className="flex items-center gap-3 px-4 py-3 text-white sticky top-0 z-10"
+      style={{ backgroundColor: PRIMARY }}
     >
-      <button onClick={onHome} className="flex items-center gap-2">
-        <img src={logo} alt="agrobov" className="h-10 w-10 rounded-full object-cover" />
-        <span className="font-bold text-lg">agrobov</span>
-      </button>
-      <div className="flex items-center gap-3 text-sm">
-        <span className="opacity-90">Olá, {user}</span>
+      {showBack ? (
         <button
-          onClick={onLogout}
-          className="rounded bg-white/15 px-2 py-1 text-xs hover:bg-white/25"
+          onClick={onBack}
+          aria-label="Voltar"
+          className="rounded-full p-1 hover:bg-white/15"
         >
-          Sair
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
+      ) : (
+        <img src={logo} alt="agrobov" className="h-9 w-9 rounded-full object-cover bg-white" />
+      )}
+      <div className="flex-1">
+        <div className="text-base font-semibold leading-tight">{title}</div>
+        {!showBack && <div className="text-[11px] opacity-80">agrobov · leilão</div>}
       </div>
     </header>
   );
 }
 
-function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
+function BottomNav({
+  current,
+  onChange,
+}: {
+  current: Tab | null;
+  onChange: (t: Tab) => void;
+}) {
+  const items: { key: Tab; label: string; icon: React.ReactNode }[] = [
+    { key: "home", label: "Início", icon: <IconHome /> },
+    { key: "bids", label: "Lances", icon: <IconGavel /> },
+    { key: "myanimals", label: "Animais", icon: <IconCow /> },
+    { key: "profile", label: "Perfil", icon: <IconUser /> },
+  ];
+  return (
+    <nav className="absolute bottom-0 left-0 right-0 border-t border-stone-200 bg-white">
+      <div className="flex">
+        {items.map((it) => {
+          const active = current === it.key;
+          return (
+            <button
+              key={it.key}
+              onClick={() => onChange(it.key)}
+              className="flex-1 flex flex-col items-center gap-1 py-2.5 text-[11px]"
+              style={{ color: active ? PRIMARY : "#78716c" }}
+            >
+              <span className={active ? "scale-110 transition" : ""}>{it.icon}</span>
+              <span className={active ? "font-semibold" : ""}>{it.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+// ---------- Auth ----------
+function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [form, setForm] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    phone: "",
+    cpf: "",
+    city: "",
+    state: "",
+  });
+
+  const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
-    onLogin(name || email.split("@")[0]);
+    if (!form.email || !form.password) return;
+    onAuth({
+      fullName: form.fullName || form.email.split("@")[0],
+      email: form.email,
+      phone: form.phone || "(00) 00000-0000",
+      cpf: form.cpf || "000.000.000-00",
+      city: form.city || "—",
+      state: form.state || "—",
+    });
   };
 
   return (
-    <div className="flex flex-col items-center px-6 py-10">
-      <img src={logo} alt="agrobov" className="h-32 w-32 rounded-2xl object-cover shadow-lg" />
-      <h1 className="mt-4 text-2xl font-bold" style={{ color: "#336A29" }}>
-        agrobov
-      </h1>
-      <p className="text-sm text-stone-500">Leilão de gado online</p>
-
-      <div className="mt-6 flex w-full rounded-lg bg-stone-100 p-1">
-        <button
-          onClick={() => setMode("login")}
-          className={`flex-1 rounded-md py-2 text-sm font-medium ${
-            mode === "login" ? "bg-white shadow text-stone-900" : "text-stone-500"
-          }`}
-        >
-          Entrar
-        </button>
-        <button
-          onClick={() => setMode("register")}
-          className={`flex-1 rounded-md py-2 text-sm font-medium ${
-            mode === "register" ? "bg-white shadow text-stone-900" : "text-stone-500"
-          }`}
-        >
-          Cadastrar
-        </button>
+    <div className="px-6 py-8">
+      <div className="flex flex-col items-center">
+        <img src={logo} alt="agrobov" className="h-28 w-28 rounded-2xl object-cover shadow-lg" />
+        <h1 className="mt-3 text-2xl font-bold" style={{ color: PRIMARY }}>agrobov</h1>
+        <p className="text-sm text-stone-500">Leilão de gado online</p>
       </div>
 
-      <form onSubmit={submit} className="mt-6 w-full space-y-3">
+      <div className="mt-6 flex w-full rounded-lg bg-stone-100 p-1">
+        {(["login", "register"] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            className={`flex-1 rounded-md py-2 text-sm font-medium ${
+              mode === m ? "bg-white shadow text-stone-900" : "text-stone-500"
+            }`}
+          >
+            {m === "login" ? "Entrar" : "Cadastrar"}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={submit} className="mt-5 space-y-3">
         {mode === "register" && (
-          <input
-            type="text"
-            placeholder="Nome completo"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-lg border border-stone-200 px-3 py-3 text-sm focus:border-[#336A29] focus:outline-none"
-          />
+          <>
+            <Field label="Nome completo" value={form.fullName} onChange={upd("fullName")} required />
+            <Field label="Telefone" value={form.phone} onChange={upd("phone")} placeholder="(11) 99999-9999" />
+            <Field label="CPF / Documento" value={form.cpf} onChange={upd("cpf")} placeholder="000.000.000-00" />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Cidade" value={form.city} onChange={upd("city")} />
+              <Field label="Estado" value={form.state} onChange={upd("state")} placeholder="UF" />
+            </div>
+          </>
         )}
-        <input
-          type="email"
-          placeholder="E-mail"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          className="w-full rounded-lg border border-stone-200 px-3 py-3 text-sm focus:border-[#336A29] focus:outline-none"
-        />
-        <input
-          type="password"
-          placeholder="Senha"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          className="w-full rounded-lg border border-stone-200 px-3 py-3 text-sm focus:border-[#336A29] focus:outline-none"
-        />
+        <Field label="E-mail" type="email" value={form.email} onChange={upd("email")} required />
+        <Field label="Senha" type="password" value={form.password} onChange={upd("password")} required />
+
         <button
           type="submit"
-          className="w-full rounded-lg py-3 font-semibold text-white shadow"
-          style={{ backgroundColor: "#336A29" }}
+          className="w-full rounded-lg py-3 font-semibold text-white shadow mt-2"
+          style={{ backgroundColor: PRIMARY }}
         >
           {mode === "login" ? "Entrar" : "Criar conta"}
         </button>
@@ -246,34 +480,83 @@ function AuthScreen({ onLogin }: { onLogin: (name: string) => void }) {
   );
 }
 
-function HomeScreen({ onSelect }: { onSelect: (a: Animal) => void }) {
+// ---------- Home ----------
+function HomeScreen({
+  animals,
+  onSelect,
+}: {
+  animals: Animal[];
+  onSelect: (a: Animal) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [breed, setBreed] = useState<string>("Todas");
+
+  const breeds = useMemo(
+    () => ["Todas", ...Array.from(new Set(animals.map((a) => a.breed)))],
+    [animals],
+  );
+
+  const filtered = animals.filter(
+    (a) =>
+      (breed === "Todas" || a.breed === breed) &&
+      (query === "" ||
+        a.name.toLowerCase().includes(query.toLowerCase()) ||
+        a.breed.toLowerCase().includes(query.toLowerCase()) ||
+        a.location.toLowerCase().includes(query.toLowerCase())),
+  );
+
   return (
-    <div className="p-4">
-      <h2 className="text-xl font-bold text-stone-800">Animais em leilão</h2>
-      <p className="text-sm text-stone-500 mb-4">
-        Toque em um animal para dar seu lance
-      </p>
+    <div className="p-4 space-y-3">
+      <div className="relative">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar por nome, raça, cidade..."
+          className="w-full rounded-lg border border-stone-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:border-[#336A29] focus:outline-none"
+        />
+        <svg className="absolute left-2.5 top-2.5 text-stone-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        {breeds.map((b) => {
+          const active = b === breed;
+          return (
+            <button
+              key={b}
+              onClick={() => setBreed(b)}
+              className="whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium"
+              style={
+                active
+                  ? { backgroundColor: PRIMARY, color: "white", borderColor: PRIMARY }
+                  : { backgroundColor: "white", color: "#44403c", borderColor: "#e7e5e4" }
+              }
+            >
+              {b}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-3">
-        {ANIMALS.map((a) => (
+        {filtered.length === 0 && (
+          <div className="text-center text-sm text-stone-500 py-10">
+            Nenhum animal encontrado.
+          </div>
+        )}
+        {filtered.map((a) => (
           <button
             key={a.id}
             onClick={() => onSelect(a)}
             className="flex w-full items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 text-left shadow-sm hover:shadow-md transition"
           >
-            <img
-              src={a.image}
-              alt={a.name}
-              className="h-20 w-20 rounded-lg object-cover"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-stone-800">{a.name}</div>
-              <div className="text-xs text-stone-500">
+            <img src={a.image} alt={a.name} className="h-20 w-20 rounded-lg object-cover" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+              <div className="text-xs text-stone-500 truncate">
                 {a.breed} · {a.weight}kg · {a.age} anos
               </div>
-              <div
-                className="mt-1 text-sm font-bold"
-                style={{ color: "#336A29" }}
-              >
+              <div className="text-[11px] text-stone-400 truncate">{a.location}</div>
+              <div className="mt-1 text-sm font-bold" style={{ color: PRIMARY }}>
                 {fmt(a.price)}
               </div>
             </div>
@@ -284,32 +567,60 @@ function HomeScreen({ onSelect }: { onSelect: (a: Animal) => void }) {
   );
 }
 
+// ---------- Detail + Bid + Payment ----------
 function DetailScreen({
   animal,
+  bids,
   onBid,
+  onPaid,
 }: {
   animal: Animal;
-  onBid: (price: number) => void;
+  bids: Bid[];
+  onBid: (amount: number) => number;
+  onPaid: (bidId: number) => void;
 }) {
   const [bid, setBid] = useState(animal.price + 100);
-  const [confirm, setConfirm] = useState(false);
+  const [bidId, setBidId] = useState<number | null>(null);
+  const [confirmedAmount, setConfirmedAmount] = useState(0);
+  const [pixCode, setPixCode] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
 
-  const placeBid = () => {
+  const place = () => {
     if (bid <= animal.price) return;
-    setConfirm(true);
+    const id = onBid(bid);
+    setBidId(id);
+    setConfirmedAmount(bid);
+  };
+
+  const generatePix = () => {
+    const code =
+      "00020126" +
+      Math.random().toString(36).slice(2, 12).toUpperCase() +
+      "5204000053039865802BR5910AGROBOV6009SAOPAULO" +
+      Math.floor(Math.random() * 9999);
+    setPixCode(code);
+  };
+
+  const confirm = () => {
+    if (!bidId) return;
+    setPaying(true);
+    setTimeout(() => onPaid(bidId), 900);
   };
 
   return (
-    <div className="pb-6">
-      <img
-        src={animal.image}
-        alt={animal.name}
-        className="h-56 w-full object-cover"
-      />
+    <div className="pb-4">
+      <img src={animal.image} alt={animal.name} className="h-56 w-full object-cover" />
       <div className="p-4 space-y-4">
         <div>
-          <h2 className="text-2xl font-bold text-stone-800">{animal.name}</h2>
-          <p className="text-sm text-stone-500">{animal.breed}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-stone-800">{animal.name}</h2>
+              <p className="text-sm text-stone-500">{animal.breed} · {animal.location}</p>
+            </div>
+            <span className="rounded-full px-2 py-1 text-[10px] font-semibold text-white" style={{ backgroundColor: PRIMARY }}>
+              EM LEILÃO
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -318,24 +629,34 @@ function DetailScreen({
           <Stat label="Lance atual" value={fmt(animal.price)} />
         </div>
 
-        {confirm ? (
-          <div className="rounded-lg border border-green-200 bg-green-50 p-4">
-            <div className="font-semibold" style={{ color: "#336A29" }}>
-              ✓ Lance confirmado!
-            </div>
-            <p className="mt-1 text-sm text-stone-600">
-              Seu lance de {fmt(bid)} foi registrado. Prossiga para o pagamento.
-            </p>
-            <button
-              onClick={() => onBid(bid)}
-              className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
-              style={{ backgroundColor: "#336A29" }}
-            >
-              Ir para pagamento
-            </button>
+        <Section title="Vendedor">
+          <div className="text-sm text-stone-700">{animal.seller}</div>
+          <div className="text-xs text-stone-500">{animal.farm}</div>
+        </Section>
+
+        <Section title="Descrição">
+          <p className="text-sm text-stone-600">{animal.description}</p>
+        </Section>
+
+        <Section title="Ficha sanitária">
+          <div className="text-xs">
+            <div className="font-semibold text-stone-700">Vacinas</div>
+            <ul className="list-disc list-inside text-stone-600 mb-2">
+              {animal.health.vaccines.map((v) => <li key={v}>{v}</li>)}
+            </ul>
+            <div className="font-semibold text-stone-700">Medicamentos</div>
+            <ul className="list-disc list-inside text-stone-600 mb-2">
+              {animal.health.medications.length
+                ? animal.health.medications.map((m) => <li key={m}>{m}</li>)
+                : <li className="list-none text-stone-400">Nenhum registro</li>}
+            </ul>
+            <div className="font-semibold text-stone-700">Observações</div>
+            <p className="text-stone-600">{animal.health.notes}</p>
           </div>
-        ) : (
-          <div className="rounded-lg border border-stone-200 p-4">
+        </Section>
+
+        {bidId === null ? (
+          <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             <label className="text-sm font-medium text-stone-700">
               Seu lance (mínimo {fmt(animal.price + 100)})
             </label>
@@ -345,19 +666,452 @@ function DetailScreen({
               min={animal.price + 100}
               step={100}
               onChange={(e) => setBid(Number(e.target.value))}
-              className="mt-2 w-full rounded-lg border border-stone-200 px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
             />
             <button
-              onClick={placeBid}
+              onClick={place}
               className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
-              style={{ backgroundColor: "#336A29" }}
+              style={{ backgroundColor: PRIMARY }}
             >
               Dar lance
             </button>
           </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+              <div className="font-semibold" style={{ color: PRIMARY }}>✓ Lance confirmado</div>
+              <p className="text-sm text-stone-600 mt-1">
+                Lance de {fmt(confirmedAmount)} registrado. Finalize o pagamento abaixo.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-stone-200 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-stone-600">Valor final</span>
+                <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
+              </div>
+              <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
+            </div>
+
+            {!pixCode ? (
+              <button
+                onClick={generatePix}
+                className="w-full rounded-lg py-3 font-semibold text-white"
+                style={{ backgroundColor: PRIMARY }}
+              >
+                Gerar Pix
+              </button>
+            ) : (
+              <>
+                <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+                  <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
+                  <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
+                    {pixCode}
+                  </div>
+                  <div className="mt-3 flex justify-center">
+                    <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
+                  </div>
+                </div>
+                <button
+                  onClick={confirm}
+                  disabled={paying}
+                  className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
+                  style={{ backgroundColor: PRIMARY }}
+                >
+                  {paying ? "Processando..." : "Confirmar pagamento"}
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+// ---------- My Bids ----------
+function MyBidsScreen({ bids, animals }: { bids: Bid[]; animals: Animal[] }) {
+  if (bids.length === 0) {
+    return <EmptyState icon={<IconGavel />} title="Nenhum lance ainda" subtitle="Seus lances aparecerão aqui." />;
+  }
+  return (
+    <div className="p-4 space-y-3">
+      {bids.map((b) => {
+        const a = animals.find((x) => x.id === b.animalId);
+        if (!a) return null;
+        const color =
+          b.status === "arrematado" ? "#15803d" : b.status === "perdido" ? "#b91c1c" : "#a16207";
+        const bg =
+          b.status === "arrematado" ? "#dcfce7" : b.status === "perdido" ? "#fee2e2" : "#fef9c3";
+        return (
+          <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
+              <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
+            </div>
+            <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ color, backgroundColor: bg }}>
+              {b.status}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- My Animals ----------
+function MyAnimalsScreen({
+  user,
+  animals,
+  onAdd,
+}: {
+  user: User | null;
+  animals: Animal[];
+  onAdd: () => void;
+}) {
+  const mine = animals.filter((a) => a.seller === user?.fullName);
+  return (
+    <div className="p-4 space-y-3">
+      <button
+        onClick={onAdd}
+        className="w-full rounded-lg py-3 font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        + Cadastrar animal para leilão
+      </button>
+
+      {mine.length === 0 ? (
+        <EmptyState
+          icon={<IconCow />}
+          title="Você ainda não cadastrou animais"
+          subtitle="Toque no botão acima para começar."
+        />
+      ) : (
+        mine.map((a) => (
+          <div key={a.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
+            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.weight}kg</div>
+              <div className="text-sm font-bold" style={{ color: PRIMARY }}>{fmt(a.price)}</div>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function AddAnimalScreen({
+  user,
+  onSave,
+}: {
+  user: User | null;
+  onSave: (a: Omit<Animal, "id">) => void;
+}) {
+  const [f, setF] = useState({
+    name: "",
+    breed: "",
+    age: "",
+    weight: "",
+    price: "",
+    location: "",
+    description: "",
+    image: "",
+    vaccines: "",
+    medications: "",
+    notes: "",
+  });
+  const upd = (k: keyof typeof f) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const [preview, setPreview] = useState<string>("");
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = reader.result as string;
+      setPreview(url);
+      setF((p) => ({ ...p, image: url }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      name: f.name,
+      breed: f.breed,
+      age: Number(f.age) || 0,
+      weight: Number(f.weight) || 0,
+      price: Number(f.price) || 1000,
+      image: f.image || "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
+      location: f.location,
+      seller: user?.fullName ?? "Vendedor",
+      farm: "Fazenda própria",
+      description: f.description,
+      health: {
+        vaccines: f.vaccines.split(",").map((s) => s.trim()).filter(Boolean),
+        medications: f.medications.split(",").map((s) => s.trim()).filter(Boolean),
+        notes: f.notes,
+      },
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="p-4 space-y-3">
+      <label className="block">
+        <span className="text-xs font-medium text-stone-600">Imagem do animal</span>
+        <div className="mt-1 flex items-center gap-3">
+          <div className="h-20 w-20 rounded-lg bg-stone-100 border border-dashed border-stone-300 overflow-hidden flex items-center justify-center">
+            {preview ? (
+              <img src={preview} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="text-stone-400 text-xs">Sem foto</span>
+            )}
+          </div>
+          <input type="file" accept="image/*" onChange={onFile} className="text-xs" />
+        </div>
+      </label>
+
+      <Field label="Nome / Identificação" value={f.name} onChange={upd("name")} required />
+      <Field label="Raça" value={f.breed} onChange={upd("breed")} required />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Idade (anos)" type="number" value={f.age} onChange={upd("age")} />
+        <Field label="Peso (kg)" type="number" value={f.weight} onChange={upd("weight")} />
+      </div>
+      <Field label="Preço inicial (R$)" type="number" value={f.price} onChange={upd("price")} required />
+      <Field label="Localização" value={f.location} onChange={upd("location")} placeholder="Cidade, UF" />
+
+      <TextArea label="Descrição" value={f.description} onChange={upd("description")} />
+
+      <div className="rounded-lg border border-stone-200 p-3 space-y-2 bg-stone-50">
+        <div className="text-sm font-semibold text-stone-700">Ficha sanitária</div>
+        <Field label="Vacinas (separadas por vírgula)" value={f.vaccines} onChange={upd("vaccines")} />
+        <Field label="Medicamentos (separados por vírgula)" value={f.medications} onChange={upd("medications")} />
+        <TextArea label="Observações" value={f.notes} onChange={upd("notes")} />
+      </div>
+
+      <button
+        type="submit"
+        className="w-full rounded-lg py-3 font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Cadastrar animal
+      </button>
+    </form>
+  );
+}
+
+// ---------- Profile ----------
+function ProfileScreen({
+  user,
+  cards,
+  onEdit,
+  onAddCard,
+  onLogout,
+}: {
+  user: User;
+  cards: Card[];
+  onEdit: () => void;
+  onAddCard: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="p-4 space-y-4">
+      <div className="rounded-xl border border-stone-200 bg-white p-4 flex items-center gap-3">
+        <div
+          className="h-14 w-14 rounded-full flex items-center justify-center text-white text-xl font-bold"
+          style={{ backgroundColor: PRIMARY }}
+        >
+          {user.fullName.charAt(0).toUpperCase()}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold text-stone-800 truncate">{user.fullName}</div>
+          <div className="text-xs text-stone-500 truncate">{user.email}</div>
+        </div>
+      </div>
+
+      <Section title="Dados pessoais">
+        <Info k="Telefone" v={user.phone} />
+        <Info k="CPF" v={user.cpf} />
+        <Info k="Cidade" v={`${user.city} / ${user.state}`} />
+        <button
+          onClick={onEdit}
+          className="mt-3 w-full rounded-lg border border-stone-200 py-2 text-sm font-medium hover:bg-stone-50"
+        >
+          Editar perfil
+        </button>
+      </Section>
+
+      <Section title="Métodos de pagamento">
+        {cards.length === 0 ? (
+          <p className="text-sm text-stone-500">Nenhum cartão cadastrado.</p>
+        ) : (
+          <div className="space-y-2">
+            {cards.map((c) => (
+              <div key={c.id} className="flex items-center justify-between rounded-lg border border-stone-200 p-3">
+                <div>
+                  <div className="text-sm font-semibold text-stone-800">{c.brand} •••• {c.last4}</div>
+                  <div className="text-xs text-stone-500">{c.holder} · val. {c.exp}</div>
+                </div>
+                <span className="text-xs text-stone-400">salvo</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={onAddCard}
+          className="mt-3 w-full rounded-lg py-2 text-sm font-semibold text-white"
+          style={{ backgroundColor: PRIMARY }}
+        >
+          + Adicionar cartão de crédito
+        </button>
+      </Section>
+
+      <button
+        onClick={onLogout}
+        className="w-full rounded-lg border border-red-200 text-red-600 py-3 text-sm font-medium hover:bg-red-50"
+      >
+        Sair da conta
+      </button>
+    </div>
+  );
+}
+
+function EditProfileScreen({ user, onSave }: { user: User; onSave: (u: User) => void }) {
+  const [f, setF] = useState<User>(user);
+  const upd = (k: keyof User) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(f);
+      }}
+      className="p-4 space-y-3"
+    >
+      <Field label="Nome completo" value={f.fullName} onChange={upd("fullName")} required />
+      <Field label="E-mail" type="email" value={f.email} onChange={upd("email")} required />
+      <Field label="Telefone" value={f.phone} onChange={upd("phone")} />
+      <Field label="CPF" value={f.cpf} onChange={upd("cpf")} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Cidade" value={f.city} onChange={upd("city")} />
+        <Field label="Estado" value={f.state} onChange={upd("state")} />
+      </div>
+      <button
+        type="submit"
+        className="w-full rounded-lg py-3 font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Salvar alterações
+      </button>
+    </form>
+  );
+}
+
+function AddCardScreen({ onSave }: { onSave: (c: Omit<Card, "id">) => void }) {
+  const [f, setF] = useState({ number: "", holder: "", exp: "", cvv: "" });
+  const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const brandFor = (n: string) => {
+    const d = n.replace(/\s/g, "");
+    if (d.startsWith("4")) return "Visa";
+    if (d.startsWith("5")) return "Mastercard";
+    if (d.startsWith("3")) return "Amex";
+    return "Cartão";
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = f.number.replace(/\s/g, "");
+    if (digits.length < 12) return;
+    onSave({
+      brand: brandFor(f.number),
+      last4: digits.slice(-4),
+      holder: f.holder || "—",
+      exp: f.exp || "00/00",
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="p-4 space-y-3">
+      <div
+        className="rounded-2xl p-4 text-white shadow-lg"
+        style={{ background: `linear-gradient(135deg, ${PRIMARY}, #5a8f4d)` }}
+      >
+        <div className="text-xs opacity-80">Cartão de crédito</div>
+        <div className="mt-6 text-lg tracking-widest font-mono">
+          {f.number || "•••• •••• •••• ••••"}
+        </div>
+        <div className="mt-4 flex justify-between text-xs">
+          <div>
+            <div className="opacity-70">Titular</div>
+            <div className="font-semibold uppercase">{f.holder || "NOME COMPLETO"}</div>
+          </div>
+          <div>
+            <div className="opacity-70">Validade</div>
+            <div className="font-semibold">{f.exp || "MM/AA"}</div>
+          </div>
+        </div>
+      </div>
+
+      <Field label="Número do cartão" value={f.number} onChange={upd("number")} placeholder="0000 0000 0000 0000" required />
+      <Field label="Nome impresso" value={f.holder} onChange={upd("holder")} required />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Validade" value={f.exp} onChange={upd("exp")} placeholder="MM/AA" />
+        <Field label="CVV" value={f.cvv} onChange={upd("cvv")} placeholder="123" />
+      </div>
+
+      <label className="flex items-center gap-2 text-xs text-stone-600">
+        <input type="checkbox" defaultChecked /> Salvar dados de pagamento para próximas compras
+      </label>
+
+      <button
+        type="submit"
+        className="w-full rounded-lg py-3 font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Salvar cartão
+      </button>
+    </form>
+  );
+}
+
+// ---------- Reusable UI ----------
+function Field({
+  label,
+  ...props
+}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-stone-600">{label}</span>
+      <input
+        {...props}
+        className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2.5 text-sm focus:border-[#336A29] focus:outline-none"
+      />
+    </label>
+  );
+}
+
+function TextArea({
+  label,
+  ...props
+}: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label className="block">
+      <span className="text-xs font-medium text-stone-600">{label}</span>
+      <textarea
+        {...props}
+        rows={3}
+        className="mt-1 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-[#336A29] focus:outline-none"
+      />
+    </label>
   );
 }
 
@@ -370,166 +1124,44 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PaymentScreen({
-  animal,
-  price,
-  onPaid,
-}: {
-  animal: Animal;
-  price: number;
-  onPaid: () => void;
-}) {
-  const [pixCode, setPixCode] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
-
-  const generatePix = () => {
-    const code =
-      "00020126" +
-      Math.random().toString(36).slice(2, 10).toUpperCase() +
-      "5204000053039865802BR5910AGROBOV6009SAOPAULO";
-    setPixCode(code);
-  };
-
-  const confirm = () => {
-    setPaying(true);
-    setTimeout(() => onPaid(), 1000);
-  };
-
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="p-4 space-y-4">
-      <h2 className="text-xl font-bold text-stone-800">Pagamento via Pix</h2>
-
-      <div className="rounded-xl border border-stone-200 p-4">
-        <div className="flex items-center gap-3">
-          <img
-            src={animal.image}
-            alt={animal.name}
-            className="h-14 w-14 rounded-lg object-cover"
-          />
-          <div>
-            <div className="font-semibold text-stone-800">{animal.name}</div>
-            <div className="text-xs text-stone-500">{animal.breed}</div>
-          </div>
-        </div>
-        <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
-          <span className="text-sm text-stone-600">Valor final</span>
-          <span className="text-2xl font-bold" style={{ color: "#336A29" }}>
-            {fmt(price)}
-          </span>
-        </div>
-      </div>
-
-      {!pixCode ? (
-        <button
-          onClick={generatePix}
-          className="w-full rounded-lg py-3 font-semibold text-white"
-          style={{ backgroundColor: "#336A29" }}
-        >
-          Gerar Pix
-        </button>
-      ) : (
-        <div className="space-y-3">
-          <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
-            <div className="text-xs uppercase text-stone-500 mb-2">
-              Código Pix copia e cola
-            </div>
-            <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
-              {pixCode}
-            </div>
-            <div className="mt-3 flex justify-center">
-              <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
-            </div>
-          </div>
-          <button
-            onClick={confirm}
-            disabled={paying}
-            className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
-            style={{ backgroundColor: "#336A29" }}
-          >
-            {paying ? "Processando..." : "Confirmar pagamento"}
-          </button>
-        </div>
-      )}
+    <div className="rounded-xl border border-stone-200 bg-white p-4">
+      <div className="text-xs font-semibold uppercase text-stone-500 mb-2">{title}</div>
+      {children}
     </div>
   );
 }
 
-function DeliveryScreen({
-  animal,
-  onBack,
-}: {
-  animal: Animal;
-  onBack: () => void;
-}) {
-  const [step, setStep] = useState(0);
-  const steps = ["Pagamento confirmado", "Em transporte", "Entregue"];
-
-  useEffect(() => {
-    if (step < steps.length - 1) {
-      const t = setTimeout(() => setStep((s) => s + 1), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [step]);
-
+function Info({ k, v }: { k: string; v: string }) {
   return (
-    <div className="p-4 space-y-4">
-      <h2 className="text-xl font-bold text-stone-800">Status da entrega</h2>
-
-      <div className="rounded-xl border border-stone-200 p-4 flex items-center gap-3">
-        <img
-          src={animal.image}
-          alt={animal.name}
-          className="h-14 w-14 rounded-lg object-cover"
-        />
-        <div>
-          <div className="font-semibold text-stone-800">{animal.name}</div>
-          <div className="text-xs text-stone-500">Pedido #{animal.id}00{Date.now() % 100}</div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-stone-200 p-4 space-y-4">
-        {steps.map((label, i) => {
-          const done = i <= step;
-          return (
-            <div key={label} className="flex items-center gap-3">
-              <div
-                className={`h-8 w-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${
-                  done ? "" : "bg-stone-300"
-                }`}
-                style={done ? { backgroundColor: "#336A29" } : {}}
-              >
-                {done ? "✓" : i + 1}
-              </div>
-              <div className="flex-1">
-                <div
-                  className={`text-sm font-medium ${
-                    done ? "text-stone-800" : "text-stone-400"
-                  }`}
-                >
-                  {label}
-                </div>
-                {i === step && i < steps.length - 1 && (
-                  <div className="text-xs text-stone-500">Atualizando...</div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {step === steps.length - 1 && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-stone-700">
-          🎉 Seu animal foi entregue com sucesso!
-        </div>
-      )}
-
-      <button
-        onClick={onBack}
-        className="w-full rounded-lg border-2 py-3 font-semibold"
-        style={{ borderColor: "#336A29", color: "#336A29" }}
-      >
-        Voltar ao leilão
-      </button>
+    <div className="flex justify-between py-1 text-sm">
+      <span className="text-stone-500">{k}</span>
+      <span className="text-stone-800 font-medium">{v}</span>
     </div>
   );
+}
+
+function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
+  return (
+    <div className="flex flex-col items-center text-center py-16 px-6">
+      <div className="text-stone-300 mb-3 [&_svg]:h-12 [&_svg]:w-12">{icon}</div>
+      <div className="font-semibold text-stone-700">{title}</div>
+      <div className="text-sm text-stone-500 mt-1">{subtitle}</div>
+    </div>
+  );
+}
+
+// ---------- Icons ----------
+function IconHome() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9.5L12 3l9 6.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5z"/></svg>);
+}
+function IconGavel() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 13l-7 7-3-3 7-7"/><path d="M17.5 6.5l-7 7"/><path d="M14 3l7 7"/><path d="M3 21h10"/></svg>);
+}
+function IconCow() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4a7 7 0 0 1-14 0V8z"/><path d="M9 13h.01"/><path d="M15 13h.01"/><path d="M9 18c1 1 5 1 6 0"/></svg>);
+}
+function IconUser() {
+  return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>);
 }
