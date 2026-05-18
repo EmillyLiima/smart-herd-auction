@@ -449,6 +449,15 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
       cpf: form.cpf || "000.000.000-00",
       city: form.city || "—",
       state: form.state || "—",
+      avatar: "",
+      address: {
+        street: "",
+        number: "",
+        neighborhood: "",
+        city: form.city || "",
+        state: form.state || "",
+        zip: "",
+      },
     });
   };
 
