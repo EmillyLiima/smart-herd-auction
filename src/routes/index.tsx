@@ -198,13 +198,19 @@ function Index() {
 
           {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
-              animals={animals}
+              animals={animals.filter(
+                (a) => !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
+              )}
               onSelect={(a) => setView({ name: "detail", animalId: a.id })}
             />
           )}
 
           {view.name === "tab" && view.tab === "bids" && (
-            <MyBidsScreen bids={bids} animals={animals} />
+            <MyBidsScreen
+              bids={bids}
+              animals={animals}
+              onGoHome={() => setView({ name: "tab", tab: "home" })}
+            />
           )}
 
           {view.name === "tab" && view.tab === "myanimals" && (
