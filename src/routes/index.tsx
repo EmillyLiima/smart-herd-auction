@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import logo from "@/assets/agrobov-logo.png";
 
 export const Route = createFileRoute("/")({
