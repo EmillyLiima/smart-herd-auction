@@ -14,7 +14,10 @@ type View =
   | { name: "detail"; animalId: number }
   | { name: "addAnimal" }
   | { name: "editProfile" }
-  | { name: "addCard" };
+  | { name: "addCard" }
+  | { name: "editCard"; cardId: number }
+  | { name: "changePassword" }
+  | { name: "purchaseHistory" };
 
 type Animal = {
   id: number;
@@ -43,6 +46,15 @@ type Bid = {
   paid: boolean;
 };
 
+type Address = {
+  street: string;
+  number: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  zip: string;
+};
+
 type User = {
   fullName: string;
   email: string;
@@ -50,6 +62,8 @@ type User = {
   cpf: string;
   city: string;
   state: string;
+  avatar: string;
+  address: Address;
 };
 
 type Card = {
@@ -58,6 +72,7 @@ type Card = {
   last4: string;
   holder: string;
   exp: string;
+  number: string;
 };
 
 // ---------- Data ----------
