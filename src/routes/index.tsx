@@ -391,6 +391,9 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "addAnimal") return "Cadastrar animal";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
+  if (view.name === "editCard") return "Editar cartão";
+  if (view.name === "changePassword") return "Alterar senha";
+  if (view.name === "purchaseHistory") return "Histórico de compras";
   return "agrobov";
 }
 
