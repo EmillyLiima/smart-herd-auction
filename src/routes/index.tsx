@@ -374,7 +374,7 @@ function BottomNav({
   current: Tab | null;
   onChange: (t: Tab) => void;
 }) {
-  const items: { key: Tab; label: string; icon: JSX.Element }[] = [
+  const items: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: "home", label: "Início", icon: <IconHome /> },
     { key: "bids", label: "Lances", icon: <IconGavel /> },
     { key: "myanimals", label: "Animais", icon: <IconCow /> },
@@ -1142,7 +1142,7 @@ function Info({ k, v }: { k: string; v: string }) {
   );
 }
 
-function EmptyState({ icon, title, subtitle }: { icon: JSX.Element; title: string; subtitle: string }) {
+function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="flex flex-col items-center text-center py-16 px-6">
       <div className="text-stone-300 mb-3 [&_svg]:h-12 [&_svg]:w-12">{icon}</div>
