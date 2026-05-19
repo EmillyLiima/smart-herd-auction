@@ -1122,7 +1122,26 @@ function DetailScreen({
           </div>
         </Section>
 
-        {bidId === null ? (
+        {paidShipmentId !== null ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-green-200 bg-green-50 p-5 text-center">
+              <div className="text-3xl">✅</div>
+              <div className="mt-2 text-lg font-bold" style={{ color: PRIMARY }}>
+                Pagamento confirmado
+              </div>
+              <p className="mt-1 text-sm text-stone-600">
+                Seu pedido foi registrado e o envio já está sendo preparado.
+              </p>
+            </div>
+            <button
+              onClick={() => onViewShipment(paidShipmentId)}
+              className="w-full rounded-lg py-3 font-semibold text-white"
+              style={{ backgroundColor: PRIMARY }}
+            >
+              Ver envio
+            </button>
+          </div>
+        ) : bidId === null ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             <label className="text-sm font-medium text-stone-700">
               Seu lance (mínimo {fmt(animal.price + 100)})
