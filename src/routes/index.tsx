@@ -1046,6 +1046,11 @@ function DetailScreen({
   const [bid, setBid] = useState(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
   const [confirmedAmount, setConfirmedAmount] = useState(0);
+
+  const animalBids = useMemo(
+    () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
+    [bids, animal.id],
+  );
   const [pixCode, setPixCode] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
