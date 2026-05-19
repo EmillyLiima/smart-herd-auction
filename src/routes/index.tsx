@@ -101,8 +101,8 @@ const SEED_ANIMALS: Animal[] = ([
   },
   {
     id: 2,
-    name: "Vaca Girolando",
-    breed: "Girolando",
+    name: "Vaca Gir",
+    breed: "Gir",
     age: 5,
     weight: 540,
     price: 6200,
@@ -155,8 +155,8 @@ const SEED_ANIMALS: Animal[] = ([
   },
   {
     id: 5,
-    name: "Vaca Holandesa",
-    breed: "Holandesa",
+    name: "Vaca Hereford",
+    breed: "Hereford",
     age: 4,
     weight: 600,
     price: 7300,
@@ -178,6 +178,9 @@ const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const PRIMARY = "#336A29";
+
+const BREEDS = ["Nelore", "Angus", "Brahman", "Hereford", "Gir", "Guzerá", "Senepol", "Charolês"] as const;
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"] as const;
 
 // ---------- Root ----------
 function Index() {
@@ -1293,7 +1296,8 @@ function AddAnimalScreen({
     age: "",
     weight: "",
     price: "",
-    location: "",
+    city: "",
+    state: "",
     description: "",
     image: "",
     vaccines: "",
@@ -1301,7 +1305,7 @@ function AddAnimalScreen({
     notes: "",
   });
   const upd = (k: keyof typeof f) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((p) => ({ ...p, [k]: e.target.value }));
 
   const [preview, setPreview] = useState<string>("");
@@ -1319,6 +1323,7 @@ function AddAnimalScreen({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const location = `${f.city.trim()}, ${f.state}`;
     onSave({
       name: f.name,
       breed: f.breed,
@@ -1326,7 +1331,7 @@ function AddAnimalScreen({
       weight: Number(f.weight) || 0,
       price: Number(f.price) || 1000,
       image: f.image || "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
-      location: f.location,
+      location,
       seller: user?.fullName ?? "Vendedor",
       farm: "Fazenda própria",
       description: f.description,
@@ -1356,13 +1361,47 @@ function AddAnimalScreen({
       </label>
 
       <Field label="Nome / Identificação" value={f.name} onChange={upd("name")} required />
-      <Field label="Raça" value={f.breed} onChange={upd("breed")} required />
+
+      <label className="block">
+        <span className="text-xs font-medium text-stone-600">Raça</span>
+        <select
+          value={f.breed}
+          onChange={upd("breed")}
+          required
+          className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-[#336A29] focus:outline-none appearance-none"
+          style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
+        >
+          <option value="" disabled>Selecione a raça</option>
+          {BREEDS.map((b) => (
+            <option key={b} value={b}>{b}</option>
+          ))}
+        </select>
+      </label>
+
       <div className="grid grid-cols-2 gap-3">
         <Field label="Idade (anos)" type="number" value={f.age} onChange={upd("age")} />
         <Field label="Peso (kg)" type="number" value={f.weight} onChange={upd("weight")} />
       </div>
       <Field label="Preço inicial (R$)" type="number" value={f.price} onChange={upd("price")} required />
-      <Field label="Localização" value={f.location} onChange={upd("location")} placeholder="Cidade, UF" />
+
+      <div className="grid grid-cols-[1fr_90px] gap-3">
+        <Field label="Cidade" value={f.city} onChange={upd("city")} placeholder="Cidade" />
+        <label className="block">
+          <span className="text-xs font-medium text-stone-600">UF</span>
+          <select
+            value={f.state}
+            onChange={upd("state")}
+            required
+            className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-[#336A29] focus:outline-none appearance-none"
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
+          >
+            <option value="" disabled>UF</option>
+            {UFS.map((uf) => (
+              <option key={uf} value={uf}>{uf}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       <TextArea label="Descrição" value={f.description} onChange={upd("description")} />
 
