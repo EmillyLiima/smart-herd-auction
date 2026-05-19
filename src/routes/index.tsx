@@ -77,12 +77,26 @@ type Bid = {
 };
 
 type Address = {
+  recipientName?: string;
   street: string;
   number: string;
-  neighborhood: string;
+  complement?: string;
+  neighborhood?: string;
   city: string;
   state: string;
   zip: string;
+};
+
+type ShipmentStatus = "processando" | "enviado" | "entregue";
+type Shipment = {
+  id: number;
+  bidId: number;
+  animalId: number;
+  userId: number;
+  amount: number;
+  address: Address;
+  status: ShipmentStatus;
+  createdAt: number;
 };
 
 type User = {
