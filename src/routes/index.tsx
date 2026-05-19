@@ -487,6 +487,7 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "detail")
     return animals.find((a) => a.id === view.animalId)?.name ?? "Detalhes";
   if (view.name === "addAnimal") return "Cadastrar animal";
+  if (view.name === "producerSignup") return "Cadastro de Produtor";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
   if (view.name === "editCard") return "Editar cartão";
