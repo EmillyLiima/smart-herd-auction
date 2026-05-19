@@ -1149,6 +1149,7 @@ function AddAnimalScreen({
         medications: f.medications.split(",").map((s) => s.trim()).filter(Boolean),
         notes: f.notes,
       },
+      status: "nao_listado",
     });
   };
 
