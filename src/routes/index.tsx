@@ -1036,11 +1036,15 @@ function DetailScreen({
   bids,
   onBid,
   onPaid,
+  paidShipmentId,
+  onViewShipment,
 }: {
   animal: Animal;
   bids: Bid[];
   onBid: (amount: number) => number;
   onPaid: (bidId: number) => void;
+  paidShipmentId: number | null;
+  onViewShipment: (id: number) => void;
 }) {
   const [bid, setBid] = useState(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
