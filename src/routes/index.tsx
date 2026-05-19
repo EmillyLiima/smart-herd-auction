@@ -13,6 +13,7 @@ type View =
   | { name: "tab"; tab: Tab }
   | { name: "detail"; animalId: number }
   | { name: "addAnimal" }
+  | { name: "producerSignup" }
   | { name: "editProfile" }
   | { name: "addCard" }
   | { name: "editCard"; cardId: number }
