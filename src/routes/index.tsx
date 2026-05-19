@@ -238,6 +238,7 @@ function Index() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
   const [toast, setToast] = useState<string>("");
 
   const showToast = (m: string) => {
@@ -245,49 +246,53 @@ function Index() {
     setTimeout(() => setToast(""), 2200);
   };
 
-  const goTab = (tab: Tab) => setView({ name: "tab", tab });
+  const goTab = (tab: Tab) => {
+    setPaidShipmentId(null);
+    setView({ name: "tab", tab });
+  };
 
   const hasAddress = (u: User | null) => !!(u && u.address && u.address.zip && u.address.street && u.address.city);
 
-  const completePayment = (bidId: number, addr: Address) => {
+  const completePayment = (bidId: number, addr: Address): number | null => {
     const paidBid = bids.find((x) => x.id === bidId);
     setBids((b) =>
       b.map((x) =>
         x.id === bidId ? { ...x, paid: true, status: "arrematado" } : x,
       ),
     );
-    if (paidBid) {
-      setAnimals((all) =>
-        all.map((a) =>
-          a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
+    if (!paidBid) {
+      showToast("Pagamento confirmado!");
+      return null;
+    }
+    setAnimals((all) =>
+      all.map((a) =>
+        a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
+      ),
+    );
+    if (paidBid.auctionId) {
+      setAuctions((all) =>
+        all.map((au) =>
+          au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
         ),
       );
-      if (paidBid.auctionId) {
-        setAuctions((all) =>
-          all.map((au) =>
-            au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
-          ),
-        );
-      }
-      const shipmentId = Date.now();
-      const shipment: Shipment = {
-        id: shipmentId,
-        bidId,
-        animalId: paidBid.animalId,
-        userId: paidBid.userId,
-        amount: paidBid.value,
-        address: addr,
-        status: "processando",
-        createdAt: Date.now(),
-      };
-      setShipments((s) => [shipment, ...s]);
-      showToast("Pagamento confirmado! Acompanhe seu envio.");
-      setView({ name: "shipment", shipmentId });
-      return;
     }
+    const shipmentId = Date.now();
+    const shipment: Shipment = {
+      id: shipmentId,
+      bidId,
+      animalId: paidBid.animalId,
+      userId: paidBid.userId,
+      amount: paidBid.value,
+      address: addr,
+      status: "processando",
+      createdAt: Date.now(),
+    };
+    setShipments((s) => [shipment, ...s]);
+    setPaidShipmentId(shipmentId);
     showToast("Pagamento confirmado!");
-    setView({ name: "tab", tab: "bids" });
+    return shipmentId;
   };
+
 
   return (
     <div className="min-h-screen bg-stone-100">
@@ -399,6 +404,11 @@ function Index() {
             <DetailScreen
               animal={animals.find((a) => a.id === view.animalId)!}
               bids={bids}
+              paidShipmentId={paidShipmentId}
+              onViewShipment={(id) => {
+                setPaidShipmentId(null);
+                setView({ name: "shipment", shipmentId: id });
+              }}
               onBid={(amount) => {
                 const animal = animals.find((a) => a.id === view.animalId);
                 const newBid: Bid = {
@@ -529,8 +539,10 @@ function Index() {
                 const nextUser = { ...user, address: addr };
                 setUser(nextUser);
                 showToast("Endereço salvo!");
-                if (view.name === "addressForm" && view.pendingBidId != null) {
-                  completePayment(view.pendingBidId, addr);
+                const pending = view.name === "addressForm" ? view.pendingBidId : undefined;
+                if (pending != null) {
+                  completePayment(pending, addr);
+                  setView({ name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 });
                 } else {
                   setView({ name: "tab", tab: "profile" });
                 }
@@ -538,23 +550,18 @@ function Index() {
             />
           )}
 
-          {view.name === "shipment" && (() => {
-            const sh = shipments.find((s) => s.id === view.shipmentId);
-            if (!sh) return <div className="p-6 text-sm text-stone-500">Envio não encontrado.</div>;
-            const animal = animals.find((a) => a.id === sh.animalId);
-            return (
-              <ShipmentScreen
-                shipment={sh}
-                animal={animal}
-                onAdvance={(next) =>
-                  setShipments((all) =>
-                    all.map((s) => (s.id === sh.id ? { ...s, status: next } : s)),
-                  )
-                }
-                onGoBids={() => setView({ name: "tab", tab: "bids" })}
-              />
-            );
-          })()}
+          {view.name === "shipment" && (
+            <ShipmentBlock
+              shipment={shipments.find((s) => s.id === view.shipmentId)}
+              animals={animals}
+              onAdvance={(next) =>
+                setShipments((all) =>
+                  all.map((s) => (s.id === view.shipmentId ? { ...s, status: next } : s)),
+                )
+              }
+              onGoBids={() => setView({ name: "tab", tab: "bids" })}
+            />
+          )}
         </main>
 
         {view.name !== "auth" && (
@@ -1026,11 +1033,15 @@ function DetailScreen({
   bids,
   onBid,
   onPaid,
+  paidShipmentId,
+  onViewShipment,
 }: {
   animal: Animal;
   bids: Bid[];
   onBid: (amount: number) => number;
   onPaid: (bidId: number) => void;
+  paidShipmentId: number | null;
+  onViewShipment: (id: number) => void;
 }) {
   const [bid, setBid] = useState(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
@@ -1108,7 +1119,26 @@ function DetailScreen({
           </div>
         </Section>
 
-        {bidId === null ? (
+        {paidShipmentId !== null ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-green-200 bg-green-50 p-5 text-center">
+              <div className="text-3xl">✅</div>
+              <div className="mt-2 text-lg font-bold" style={{ color: PRIMARY }}>
+                Pagamento confirmado
+              </div>
+              <p className="mt-1 text-sm text-stone-600">
+                Seu pedido foi registrado e o envio já está sendo preparado.
+              </p>
+            </div>
+            <button
+              onClick={() => onViewShipment(paidShipmentId)}
+              className="w-full rounded-lg py-3 font-semibold text-white"
+              style={{ backgroundColor: PRIMARY }}
+            >
+              Ver envio
+            </button>
+          </div>
+        ) : bidId === null ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             <label className="text-sm font-medium text-stone-700">
               Seu lance (mínimo {fmt(animal.price + 100)})
@@ -2636,5 +2666,30 @@ function ShipmentScreen({
         Ver meus lances
       </button>
     </div>
+  );
+}
+
+function ShipmentBlock({
+  shipment,
+  animals,
+  onAdvance,
+  onGoBids,
+}: {
+  shipment: Shipment | undefined;
+  animals: Animal[];
+  onAdvance: (next: ShipmentStatus) => void;
+  onGoBids: () => void;
+}) {
+  if (!shipment) {
+    return <div className="p-6 text-sm text-stone-500">Envio não encontrado.</div>;
+  }
+  const animal = animals.find((a) => a.id === shipment.animalId);
+  return (
+    <ShipmentScreen
+      shipment={shipment}
+      animal={animal}
+      onAdvance={onAdvance}
+      onGoBids={onGoBids}
+    />
   );
 }
