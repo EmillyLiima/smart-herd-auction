@@ -560,11 +560,15 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.email || !form.password) return;
+    const cpf = form.cpf || "000.000.000-00";
     onAuth({
+      id: Date.now(),
       fullName: form.fullName || form.email.split("@")[0],
       email: form.email,
       phone: form.phone || "(00) 00000-0000",
-      cpf: form.cpf || "000.000.000-00",
+      cpf,
+      cpfOrCnpj: cpf,
+      createdAt: Date.now(),
       city: form.city || "—",
       state: form.state || "—",
       avatar: "",
