@@ -219,7 +219,9 @@ function Index() {
           {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
               animals={animals.filter(
-                (a) => !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
+                (a) =>
+                  a.status === "em_leilao" &&
+                  !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
               )}
               onSelect={(a) => setView({ name: "detail", animalId: a.id })}
               onAddAnimal={() => setView({ name: "addAnimal" })}
