@@ -1305,6 +1305,7 @@ function AddAnimalScreen({
   const [f, setF] = useState({
     name: "",
     breed: "",
+    customBreed: "",
     age: "",
     weight: "",
     price: "",
