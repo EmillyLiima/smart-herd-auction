@@ -95,6 +95,10 @@ type User = {
   state: string;
   avatar: string;
   address: Address;
+  isProducer?: boolean;
+  cnpj?: string;
+  farmName?: string;
+  ruralCep?: string;
 };
 
 type Card = {
