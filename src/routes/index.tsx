@@ -389,7 +389,10 @@ function Index() {
             <AddAnimalScreen
               user={user}
               onSave={(a) => {
-                setAnimals((all) => [{ ...a, id: Date.now() }, ...all]);
+                setAnimals((all) => [
+                  { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
+                  ...all,
+                ]);
                 showToast("Animal cadastrado em Meus animais!");
                 setView({ name: "tab", tab: "myanimals" });
               }}
