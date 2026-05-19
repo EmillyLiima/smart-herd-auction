@@ -241,6 +241,22 @@ function Index() {
               user={user}
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
+              onList={(id, durationDays, startingPrice) => {
+                setAnimals((all) =>
+                  all.map((a) =>
+                    a.id === id
+                      ? {
+                          ...a,
+                          status: "em_leilao",
+                          price: startingPrice,
+                          auctionDurationDays: durationDays,
+                          auctionEndsAt: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+                        }
+                      : a,
+                  ),
+                );
+                showToast("Animal colocado em leilão!");
+              }}
             />
           )}
 
