@@ -1392,8 +1392,20 @@ function AddAnimalScreen({
           {BREEDS.map((b) => (
             <option key={b} value={b}>{b}</option>
           ))}
+          <option value="Outro">Outro</option>
         </select>
+        {f.breed === "Outro" && (
+          <input
+            type="text"
+            value={f.customBreed}
+            onChange={upd("customBreed")}
+            required
+            placeholder="Digite a raça"
+            className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-[#336A29] focus:outline-none"
+          />
+        )}
       </label>
+
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Idade (anos)" type="number" value={f.age} onChange={upd("age")} />
