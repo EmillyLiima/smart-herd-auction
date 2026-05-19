@@ -214,6 +214,7 @@ function Index() {
   const [user, setUser] = useState<User | null>(null);
   const [animals, setAnimals] = useState<Animal[]>(SEED_ANIMALS);
   const [bids, setBids] = useState<Bid[]>([]);
+  const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [toast, setToast] = useState<string>("");
 
