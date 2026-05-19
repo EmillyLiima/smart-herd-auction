@@ -391,18 +391,43 @@ function Index() {
           )}
 
           {view.name === "addAnimal" && (
-            <AddAnimalScreen
+            user?.isProducer ? (
+              <AddAnimalScreen
+                user={user}
+                onSave={(a) => {
+                  setAnimals((all) => [
+                    { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
+                    ...all,
+                  ]);
+                  showToast("Animal cadastrado em Meus animais!");
+                  setView({ name: "tab", tab: "myanimals" });
+                }}
+              />
+            ) : (
+              <ProducerGateScreen
+                onSignup={() => setView({ name: "producerSignup" })}
+              />
+            )
+          )}
+
+          {view.name === "producerSignup" && user && (
+            <ProducerSignupScreen
               user={user}
-              onSave={(a) => {
-                setAnimals((all) => [
-                  { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
-                  ...all,
-                ]);
-                showToast("Animal cadastrado em Meus animais!");
-                setView({ name: "tab", tab: "myanimals" });
+              onSave={(data) => {
+                setUser({
+                  ...user,
+                  isProducer: true,
+                  cnpj: data.cnpj,
+                  cpfOrCnpj: data.cnpj,
+                  farmName: data.farmName,
+                  ruralCep: data.ruralCep,
+                });
+                showToast("Cadastro de produtor concluído!");
+                setView({ name: "addAnimal" });
               }}
             />
           )}
+
 
           {view.name === "editProfile" && user && (
             <EditProfileScreen
