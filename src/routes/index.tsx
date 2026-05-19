@@ -585,11 +585,11 @@ const PLACEHOLDER_IMG =
   );
 
 // Deterministic auction end time per animal (so countdowns are stable per id)
-function getAuctionEnd(id: number): number {
-  // base epoch + offset minutes — anchored so animals have varying end times
+function getAuctionEnd(a: Animal): number {
+  if (a.auctionEndsAt) return a.auctionEndsAt;
   const base = Date.now();
   const offsets = [75, 180, 8 * 60, 26 * 60, 52 * 60, 3 * 60, 14 * 60];
-  return base + offsets[id % offsets.length] * 60 * 1000;
+  return base + offsets[a.id % offsets.length] * 60 * 1000;
 }
 
 function useCountdown(target: number) {
