@@ -607,10 +607,22 @@ function useCountdown(target: number) {
   const m = Math.floor((diff % 3_600_000) / 60_000);
   const s = Math.floor((diff % 60_000) / 1000);
   let label = "";
-  if (finished) label = "Finalizado";
-  else if (h >= 1) label = `Termina em ${h}h ${m}min`;
-  else if (m >= 1) label = `Termina em ${m}min ${s}s`;
-  else label = `Termina em ${s}s`;
+  if (finished) {
+    label = "Finalizado";
+  } else if (h >= 24) {
+    const days = Math.floor(h / 24);
+    const restH = h % 24;
+    label =
+      restH > 0
+        ? `Termina em ${days} ${days === 1 ? "dia" : "dias"} e ${restH} ${restH === 1 ? "hora" : "horas"}`
+        : `Termina em ${days} ${days === 1 ? "dia" : "dias"}`;
+  } else if (h >= 1) {
+    label = `Termina em ${h} ${h === 1 ? "hora" : "horas"}`;
+  } else if (m >= 1) {
+    label = `Termina em ${m} min`;
+  } else {
+    label = `Termina em ${s}s`;
+  }
   return { label, finished, totalMs: diff };
 }
 
@@ -1293,6 +1305,7 @@ function AddAnimalScreen({
   const [f, setF] = useState({
     name: "",
     breed: "",
+    customBreed: "",
     age: "",
     weight: "",
     price: "",
@@ -1324,9 +1337,13 @@ function AddAnimalScreen({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const location = `${f.city.trim()}, ${f.state}`;
+    const cap = (s: string) =>
+      s.trim().replace(/\s+/g, " ").split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+    const breed = f.breed === "Outro" ? cap(f.customBreed) : f.breed;
+    if (!breed) return;
     onSave({
       name: f.name,
-      breed: f.breed,
+      breed,
       age: Number(f.age) || 0,
       weight: Number(f.weight) || 0,
       price: Number(f.price) || 1000,
@@ -1375,8 +1392,20 @@ function AddAnimalScreen({
           {BREEDS.map((b) => (
             <option key={b} value={b}>{b}</option>
           ))}
+          <option value="Outro">Outro</option>
         </select>
+        {f.breed === "Outro" && (
+          <input
+            type="text"
+            value={f.customBreed}
+            onChange={upd("customBreed")}
+            required
+            placeholder="Digite a raça"
+            className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm focus:border-[#336A29] focus:outline-none"
+          />
+        )}
       </label>
+
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Idade (anos)" type="number" value={f.age} onChange={upd("age")} />
