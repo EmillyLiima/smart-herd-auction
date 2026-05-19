@@ -306,7 +306,7 @@ function Index() {
               user={user}
               onSave={(a) => {
                 setAnimals((all) => [{ ...a, id: Date.now() }, ...all]);
-                showToast("Animal cadastrado para leilão!");
+                showToast("Animal cadastrado em Meus animais!");
                 setView({ name: "tab", tab: "myanimals" });
               }}
             />
