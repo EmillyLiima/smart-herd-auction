@@ -555,12 +555,47 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
 }
 
 // ---------- Home ----------
+const PLACEHOLDER_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' fill='#f5f5f4'/><text x='50%' y='50%' font-family='sans-serif' font-size='14' fill='#a8a29e' text-anchor='middle' dominant-baseline='middle'>Sem imagem</text></svg>`,
+  );
+
+// Deterministic auction end time per animal (so countdowns are stable per id)
+function getAuctionEnd(id: number): number {
+  // base epoch + offset minutes — anchored so animals have varying end times
+  const base = Date.now();
+  const offsets = [75, 180, 8 * 60, 26 * 60, 52 * 60, 3 * 60, 14 * 60];
+  return base + offsets[id % offsets.length] * 60 * 1000;
+}
+
+function useCountdown(target: number) {
+  const [now, setNow] = useState(() => Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const diff = Math.max(0, target - now);
+  const finished = diff === 0;
+  const h = Math.floor(diff / 3_600_000);
+  const m = Math.floor((diff % 3_600_000) / 60_000);
+  const s = Math.floor((diff % 60_000) / 1000);
+  let label = "";
+  if (finished) label = "Finalizado";
+  else if (h >= 1) label = `Termina em ${h}h ${m}min`;
+  else if (m >= 1) label = `Termina em ${m}min ${s}s`;
+  else label = `Termina em ${s}s`;
+  return { label, finished, totalMs: diff };
+}
+
 function HomeScreen({
   animals,
   onSelect,
+  onAddAnimal,
 }: {
   animals: Animal[];
   onSelect: (a: Animal) => void;
+  onAddAnimal: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [breed, setBreed] = useState<string>("Todas");
@@ -579,67 +614,193 @@ function HomeScreen({
         a.location.toLowerCase().includes(query.toLowerCase())),
   );
 
+  const hasFilter = breed !== "Todas" || query !== "";
+
   return (
-    <div className="p-4 space-y-3">
+    <div className="relative p-4 space-y-4">
+      {/* Search */}
       <div className="relative">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por nome, raça, cidade..."
-          className="w-full rounded-lg border border-stone-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:border-[#336A29] focus:outline-none"
+          className="w-full rounded-xl border border-stone-200 bg-white py-3 pl-10 pr-3 text-sm shadow-sm focus:border-[#336A29] focus:outline-none focus:ring-2 focus:ring-[#336A29]/15"
         />
-        <svg className="absolute left-2.5 top-2.5 text-stone-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <svg className="absolute left-3 top-3 text-stone-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        {breeds.map((b) => {
-          const active = b === breed;
-          return (
-            <button
-              key={b}
-              onClick={() => setBreed(b)}
-              className="whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium"
-              style={
-                active
-                  ? { backgroundColor: PRIMARY, color: "white", borderColor: PRIMARY }
-                  : { backgroundColor: "white", color: "#44403c", borderColor: "#e7e5e4" }
-              }
-            >
-              {b}
-            </button>
-          );
-        })}
+      {/* Filter chips */}
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1 gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          {breeds.map((b) => {
+            const active = b === breed;
+            return (
+              <button
+                key={b}
+                onClick={() => setBreed(b)}
+                className="whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95"
+                style={
+                  active
+                    ? { backgroundColor: PRIMARY, color: "white", borderColor: PRIMARY, boxShadow: "0 4px 10px -4px rgba(51,106,41,0.5)" }
+                    : { backgroundColor: "white", color: "#44403c", borderColor: "#e7e5e4" }
+                }
+              >
+                {b}
+              </button>
+            );
+          })}
+        </div>
+        {hasFilter && (
+          <button
+            onClick={() => {
+              setBreed("Todas");
+              setQuery("");
+            }}
+            className="shrink-0 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-[#336A29]"
+          >
+            Limpar
+          </button>
+        )}
       </div>
 
-      <div className="space-y-3">
+      {/* Section header */}
+      {filtered.length > 0 && (
+        <div className="flex items-center justify-between pt-1">
+          <h2 className="text-sm font-semibold text-stone-700">
+            {filtered.length} {filtered.length === 1 ? "animal" : "animais"} disponíveis
+          </h2>
+          <span className="text-[11px] uppercase tracking-wide text-stone-400">Ao vivo</span>
+        </div>
+      )}
+
+      {/* Cards */}
+      <div className="space-y-3 pb-4">
         {filtered.length === 0 && (
-          <div className="text-center text-sm text-stone-500 py-10">
-            Nenhum animal encontrado.
+          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-2xl">
+              🐄
+            </div>
+            <h3 className="font-semibold text-stone-800">Nenhum animal encontrado</h3>
+            <p className="mt-1 text-sm text-stone-500">
+              {hasFilter
+                ? "Tente outros filtros ou limpe a busca."
+                : "Seja o primeiro a cadastrar um animal para leilão."}
+            </p>
+            <button
+              onClick={hasFilter ? () => { setBreed("Todas"); setQuery(""); } : onAddAnimal}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm active:scale-95"
+              style={{ backgroundColor: PRIMARY }}
+            >
+              {hasFilter ? "Limpar filtros" : "+ Adicionar animal"}
+            </button>
           </div>
         )}
+
         {filtered.map((a) => (
-          <button
-            key={a.id}
-            onClick={() => onSelect(a)}
-            className="flex w-full items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 text-left shadow-sm hover:shadow-md transition"
-          >
-            <img src={a.image} alt={a.name} className="h-20 w-20 rounded-lg object-cover" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
-              <div className="text-xs text-stone-500 truncate">
-                {a.breed} · {a.weight}kg · {a.age} anos
-              </div>
-              <div className="text-[11px] text-stone-400 truncate">{a.location}</div>
-              <div className="mt-1 text-sm font-bold" style={{ color: PRIMARY }}>
-                {fmt(a.price)}
-              </div>
-            </div>
-          </button>
+          <AnimalCard key={a.id} animal={a} onClick={() => onSelect(a)} />
         ))}
+      </div>
+
+      {/* Floating add button */}
+      <button
+        onClick={onAddAnimal}
+        aria-label="Adicionar animal"
+        className="fixed bottom-24 right-4 z-30 flex h-14 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white shadow-lg active:scale-95"
+        style={{ backgroundColor: PRIMARY, boxShadow: "0 12px 24px -8px rgba(51,106,41,0.55)" }}
+      >
+        <span className="text-xl leading-none">+</span>
+        <span>Adicionar</span>
+      </button>
+    </div>
+  );
+}
+
+function AnimalCard({ animal: a, onClick }: { animal: Animal; onClick: () => void }) {
+  const end = useMemo(() => getAuctionEnd(a.id), [a.id]);
+  const { label, finished, totalMs } = useCountdown(end);
+  const lastCalls = !finished && totalMs <= 60 * 60 * 1000; // last hour
+
+  const status = finished
+    ? { text: "Finalizado", dot: "🔴", bg: "#fee2e2", color: "#b91c1c" }
+    : lastCalls
+      ? { text: "Últimos lances", dot: "🟡", bg: "#fef3c7", color: "#a16207" }
+      : { text: "Em leilão", dot: "🟢", bg: "#dcfce7", color: "#15803d" };
+
+  return (
+    <div
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onClick()}
+      className="group relative overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition active:scale-[0.98] hover:shadow-md cursor-pointer"
+    >
+      <div className="flex gap-3 p-3">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+          <img
+            src={a.image || PLACEHOLDER_IMG}
+            alt={a.name}
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG;
+            }}
+            className="h-full w-full object-cover transition group-hover:scale-105"
+          />
+          {lastCalls && (
+            <div className="absolute left-1 top-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              🔥
+            </div>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="truncate font-semibold text-stone-800">{a.name}</h3>
+            <span
+              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              style={{ backgroundColor: status.bg, color: status.color }}
+            >
+              {status.dot} {status.text}
+            </span>
+          </div>
+
+          <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] text-stone-600">
+            <span className="truncate">🐄 {a.breed}</span>
+            <span className="truncate">⚖️ {a.weight} kg</span>
+            <span className="truncate">📅 {a.age} {a.age === 1 ? "ano" : "anos"}</span>
+            <span className="truncate text-stone-400">📍 {a.location.split(",")[0]}</span>
+          </div>
+
+          <div className="mt-auto pt-2">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-stone-400">
+              Lance atual
+            </div>
+            <div className="text-xl font-extrabold leading-tight" style={{ color: PRIMARY }}>
+              {fmt(a.price)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-stone-100 bg-stone-50/60 px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-stone-600">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span className={finished ? "text-red-600" : lastCalls ? "text-amber-600" : ""}>
+            {label}
+          </span>
+        </div>
+        <span
+          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+          style={{ backgroundColor: finished ? "#9ca3af" : PRIMARY }}
+        >
+          {finished ? "Ver detalhes" : "Dar lance"}
+        </span>
       </div>
     </div>
   );
 }
+
 
 // ---------- Detail + Bid + Payment ----------
 function DetailScreen({
