@@ -520,6 +520,41 @@ function Index() {
           {view.name === "purchaseHistory" && (
             <PurchaseHistoryScreen bids={bids} animals={animals} />
           )}
+
+          {view.name === "addressForm" && user && (
+            <AddressFormScreen
+              initial={user.address}
+              defaultName={user.fullName}
+              onSave={(addr) => {
+                const nextUser = { ...user, address: addr };
+                setUser(nextUser);
+                showToast("Endereço salvo!");
+                if (view.name === "addressForm" && view.pendingBidId != null) {
+                  completePayment(view.pendingBidId, addr);
+                } else {
+                  setView({ name: "tab", tab: "profile" });
+                }
+              }}
+            />
+          )}
+
+          {view.name === "shipment" && (() => {
+            const sh = shipments.find((s) => s.id === view.shipmentId);
+            if (!sh) return <div className="p-6 text-sm text-stone-500">Envio não encontrado.</div>;
+            const animal = animals.find((a) => a.id === sh.animalId);
+            return (
+              <ShipmentScreen
+                shipment={sh}
+                animal={animal}
+                onAdvance={(next) =>
+                  setShipments((all) =>
+                    all.map((s) => (s.id === sh.id ? { ...s, status: next } : s)),
+                  )
+                }
+                onGoBids={() => setView({ name: "tab", tab: "bids" })}
+              />
+            );
+          })()}
         </main>
 
         {view.name !== "auth" && (
