@@ -289,7 +289,9 @@ function Index() {
     setView({ name: "tab", tab: "bids" });
   };
 
+  return (
     <div className="min-h-screen bg-stone-100">
+
       <div className="mx-auto max-w-md min-h-screen bg-white shadow-xl flex flex-col relative">
         {view.name !== "auth" && (
           <AppHeader
