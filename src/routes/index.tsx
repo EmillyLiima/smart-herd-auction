@@ -607,10 +607,22 @@ function useCountdown(target: number) {
   const m = Math.floor((diff % 3_600_000) / 60_000);
   const s = Math.floor((diff % 60_000) / 1000);
   let label = "";
-  if (finished) label = "Finalizado";
-  else if (h >= 1) label = `Termina em ${h}h ${m}min`;
-  else if (m >= 1) label = `Termina em ${m}min ${s}s`;
-  else label = `Termina em ${s}s`;
+  if (finished) {
+    label = "Finalizado";
+  } else if (h >= 24) {
+    const days = Math.floor(h / 24);
+    const restH = h % 24;
+    label =
+      restH > 0
+        ? `Termina em ${days} ${days === 1 ? "dia" : "dias"} e ${restH} ${restH === 1 ? "hora" : "horas"}`
+        : `Termina em ${days} ${days === 1 ? "dia" : "dias"}`;
+  } else if (h >= 1) {
+    label = `Termina em ${h} ${h === 1 ? "hora" : "horas"}`;
+  } else if (m >= 1) {
+    label = `Termina em ${m} min`;
+  } else {
+    label = `Termina em ${s}s`;
+  }
   return { label, finished, totalMs: diff };
 }
 
