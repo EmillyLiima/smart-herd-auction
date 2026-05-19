@@ -422,30 +422,12 @@ function Index() {
                 return newBid.id;
               }}
               onPaid={(bidId) => {
-                const paidBid = bids.find((x) => x.id === bidId);
-                setBids((b) =>
-                  b.map((x) =>
-                    x.id === bidId
-                      ? { ...x, paid: true, status: "arrematado" }
-                      : x,
-                  ),
-                );
-                if (paidBid) {
-                  setAnimals((all) =>
-                    all.map((a) =>
-                      a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
-                    ),
-                  );
-                  if (paidBid.auctionId) {
-                    setAuctions((all) =>
-                      all.map((au) =>
-                        au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
-                      ),
-                    );
-                  }
+                if (!hasAddress(user)) {
+                  setView({ name: "addressForm", pendingBidId: bidId });
+                  showToast("Cadastre seu endereço para concluir a entrega.");
+                  return;
                 }
-                showToast("Pagamento confirmado! Animal arrematado.");
-                setView({ name: "tab", tab: "bids" });
+                completePayment(bidId, user!.address);
               }}
             />
           )}
