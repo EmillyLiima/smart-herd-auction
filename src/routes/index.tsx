@@ -1124,6 +1124,29 @@ function DetailScreen({
           </div>
         </Section>
 
+        <Section title="Histórico de lances">
+          {animalBids.length === 0 ? (
+            <p className="text-sm text-stone-500">Sem lances ainda</p>
+          ) : (
+            <div className="space-y-2">
+              {animalBids.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-3 py-2"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-stone-800">{fmt(b.value)}</div>
+                    <div className="text-xs text-stone-500">Usuário</div>
+                  </div>
+                  <div className="text-xs text-stone-400">
+                    {new Date(b.createdAt).toLocaleString("pt-BR")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+
         {paidShipmentId !== null ? (
           <div className="space-y-3">
             <div className="rounded-xl border border-green-200 bg-green-50 p-5 text-center">
