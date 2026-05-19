@@ -13,6 +13,7 @@ type View =
   | { name: "tab"; tab: Tab }
   | { name: "detail"; animalId: number }
   | { name: "addAnimal" }
+  | { name: "producerSignup" }
   | { name: "editProfile" }
   | { name: "addCard" }
   | { name: "editCard"; cardId: number }
@@ -94,6 +95,10 @@ type User = {
   state: string;
   avatar: string;
   address: Address;
+  isProducer?: boolean;
+  cnpj?: string;
+  farmName?: string;
+  ruralCep?: string;
 };
 
 type Card = {
@@ -386,18 +391,43 @@ function Index() {
           )}
 
           {view.name === "addAnimal" && (
-            <AddAnimalScreen
+            user?.isProducer ? (
+              <AddAnimalScreen
+                user={user}
+                onSave={(a) => {
+                  setAnimals((all) => [
+                    { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
+                    ...all,
+                  ]);
+                  showToast("Animal cadastrado em Meus animais!");
+                  setView({ name: "tab", tab: "myanimals" });
+                }}
+              />
+            ) : (
+              <ProducerGateScreen
+                onSignup={() => setView({ name: "producerSignup" })}
+              />
+            )
+          )}
+
+          {view.name === "producerSignup" && user && (
+            <ProducerSignupScreen
               user={user}
-              onSave={(a) => {
-                setAnimals((all) => [
-                  { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
-                  ...all,
-                ]);
-                showToast("Animal cadastrado em Meus animais!");
-                setView({ name: "tab", tab: "myanimals" });
+              onSave={(data) => {
+                setUser({
+                  ...user,
+                  isProducer: true,
+                  cnpj: data.cnpj,
+                  cpfOrCnpj: data.cnpj,
+                  farmName: data.farmName,
+                  ruralCep: data.ruralCep,
+                });
+                showToast("Cadastro de produtor concluído!");
+                setView({ name: "addAnimal" });
               }}
             />
           )}
+
 
           {view.name === "editProfile" && user && (
             <EditProfileScreen
@@ -482,6 +512,7 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "detail")
     return animals.find((a) => a.id === view.animalId)?.name ?? "Detalhes";
   if (view.name === "addAnimal") return "Cadastrar animal";
+  if (view.name === "producerSignup") return "Cadastro de Produtor";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
   if (view.name === "editCard") return "Editar cartão";
@@ -2233,4 +2264,126 @@ function IconCard() {
 }
 function IconLock() {
   return (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>);
+}
+
+// ---------- Producer gate & signup ----------
+function ProducerGateScreen({ onSignup }: { onSignup: () => void }) {
+  return (
+    <div className="px-6 py-10 text-center">
+      <div
+        className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full"
+        style={{ backgroundColor: `${PRIMARY}1A`, color: PRIMARY }}
+      >
+        <IconCow />
+      </div>
+      <h2 className="text-lg font-semibold text-stone-800">Cadastro de produtor necessário</h2>
+      <p className="mt-2 text-sm text-stone-600">
+        Para cadastrar um animal, você precisa se cadastrar como produtor.
+      </p>
+      <button
+        onClick={onSignup}
+        className="mt-6 w-full rounded-xl py-3 text-sm font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Cadastrar como Produtor
+      </button>
+    </div>
+  );
+}
+
+function ProducerSignupScreen({
+  user,
+  onSave,
+}: {
+  user: User;
+  onSave: (data: { cnpj: string; farmName: string; ruralCep: string }) => void;
+}) {
+  const [f, setF] = useState({
+    cnpj: user.cnpj ?? "",
+    farmName: user.farmName ?? "",
+    ruralCep: user.ruralCep ?? "",
+  });
+  const [err, setErr] = useState("");
+  const upd = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cnpjDigits = f.cnpj.replace(/\D/g, "");
+    if (cnpjDigits.length !== 14) {
+      setErr("Informe um CNPJ válido (14 dígitos).");
+      return;
+    }
+    if (!f.farmName.trim()) {
+      setErr("Informe o nome da fazenda.");
+      return;
+    }
+    const cepDigits = f.ruralCep.replace(/\D/g, "");
+    if (cepDigits.length !== 8) {
+      setErr("Informe um CEP rural válido (8 dígitos).");
+      return;
+    }
+    setErr("");
+    onSave({
+      cnpj: f.cnpj.trim(),
+      farmName: f.farmName.trim(),
+      ruralCep: f.ruralCep.trim(),
+    });
+  };
+
+  const field = "w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-500";
+  const label = "block text-xs font-medium text-stone-600 mb-1";
+
+  return (
+    <form onSubmit={submit} className="px-5 py-6 space-y-4">
+      <p className="text-sm text-stone-600">
+        Preencha os dados da sua propriedade para liberar o cadastro de animais.
+      </p>
+
+      <div>
+        <label className={label}>CNPJ</label>
+        <input
+          className={field}
+          value={f.cnpj}
+          onChange={upd("cnpj")}
+          placeholder="00.000.000/0000-00"
+          inputMode="numeric"
+          maxLength={18}
+        />
+      </div>
+
+      <div>
+        <label className={label}>Nome da Fazenda</label>
+        <input
+          className={field}
+          value={f.farmName}
+          onChange={upd("farmName")}
+          placeholder="Ex.: Fazenda Boa Vista"
+          maxLength={120}
+        />
+      </div>
+
+      <div>
+        <label className={label}>CEP Rural</label>
+        <input
+          className={field}
+          value={f.ruralCep}
+          onChange={upd("ruralCep")}
+          placeholder="00000-000"
+          inputMode="numeric"
+          maxLength={9}
+        />
+      </div>
+
+      {err && <p className="text-sm text-red-600">{err}</p>}
+
+      <button
+        type="submit"
+        className="w-full rounded-xl py-3 text-sm font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Concluir cadastro
+      </button>
+    </form>
+  );
 }
