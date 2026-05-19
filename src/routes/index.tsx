@@ -155,8 +155,8 @@ const SEED_ANIMALS: Animal[] = ([
   },
   {
     id: 5,
-    name: "Vaca Holandesa",
-    breed: "Holandesa",
+    name: "Vaca Hereford",
+    breed: "Hereford",
     age: 4,
     weight: 600,
     price: 7300,
