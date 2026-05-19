@@ -236,6 +236,7 @@ function Index() {
               bids={bids}
               animals={animals}
               onGoHome={() => setView({ name: "tab", tab: "home" })}
+              onSelect={(id) => setView({ name: "detail", animalId: id })}
             />
           )}
 
@@ -1003,67 +1004,173 @@ function DetailScreen({
 }
 
 // ---------- My Bids ----------
+type BidView = "todos" | "ganhando" | "ultrapassado" | "finalizado";
+
 function MyBidsScreen({
   bids,
   animals,
   onGoHome,
+  onSelect,
 }: {
   bids: Bid[];
   animals: Animal[];
   onGoHome: () => void;
+  onSelect: (animalId: number) => void;
 }) {
+  const [filter, setFilter] = useState<BidView>("todos");
+
+  const enriched = bids
+    .map((b) => {
+      const a = animals.find((x) => x.id === b.animalId);
+      if (!a) return null;
+      const ended =
+        a.status === "finalizado" ||
+        (a.auctionEndsAt !== undefined && a.auctionEndsAt <= Date.now());
+      const winning = b.amount >= a.price;
+      const view: BidView = ended
+        ? "finalizado"
+        : winning
+        ? "ganhando"
+        : "ultrapassado";
+      return { b, a, view, ended, winning };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
   const counts = {
-    "em leilão": bids.filter((b) => b.status === "em leilão").length,
-    arrematado: bids.filter((b) => b.status === "arrematado").length,
-    perdido: bids.filter((b) => b.status === "perdido").length,
+    todos: enriched.length,
+    ganhando: enriched.filter((e) => e.view === "ganhando").length,
+    ultrapassado: enriched.filter((e) => e.view === "ultrapassado").length,
+    finalizado: enriched.filter((e) => e.view === "finalizado").length,
   };
+
+  const visible = enriched.filter((e) => filter === "todos" || e.view === filter);
+
+  const tabs: { key: BidView; label: string }[] = [
+    { key: "todos", label: `Todos (${counts.todos})` },
+    { key: "ganhando", label: `Ganhando (${counts.ganhando})` },
+    { key: "ultrapassado", label: `Ultrapassados (${counts.ultrapassado})` },
+    { key: "finalizado", label: `Finalizados (${counts.finalizado})` },
+  ];
 
   return (
     <div className="p-4 space-y-4">
       <p className="text-sm text-stone-500 -mt-1">Acompanhe seus leilões</p>
 
       <div className="grid grid-cols-3 rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden">
-        <BidStat color="#d97706" label="Em leilão" value={counts["em leilão"]} />
-        <BidStat color={PRIMARY} label="Arrematados" value={counts.arrematado} divider />
-        <BidStat color="#dc2626" label="Perdidos" value={counts.perdido} divider />
+        <BidStat color="#15803d" label="Ganhando" value={counts.ganhando} />
+        <BidStat color="#b91c1c" label="Ultrapassados" value={counts.ultrapassado} divider />
+        <BidStat color="#525252" label="Finalizados" value={counts.finalizado} divider />
       </div>
 
-      {bids.length === 0 ? (
+      <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+        {tabs.map((t) => {
+          const active = filter === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setFilter(t.key)}
+              className="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor: active ? PRIMARY : "white",
+                color: active ? "white" : "#44403c",
+                borderColor: active ? PRIMARY : "#e7e5e4",
+              }}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {enriched.length === 0 ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-stone-400">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
           </div>
-          <div className="font-semibold text-stone-800">Nenhum lance realizado</div>
+          <div className="font-semibold text-stone-800">Você ainda não fez nenhum lance</div>
           <div className="text-sm text-stone-500 mt-1">Comece a dar lances nos leilões ativos</div>
           <button
             onClick={onGoHome}
             className="mt-5 rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
             style={{ backgroundColor: PRIMARY }}
           >
-            Ver leilões ativos
+            Ver leilões
           </button>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-sm text-sm text-stone-500">
+          Nenhum lance neste filtro.
         </div>
       ) : (
         <div className="space-y-3">
-          {bids.map((b) => {
-            const a = animals.find((x) => x.id === b.animalId);
-            if (!a) return null;
-            const color =
-              b.status === "arrematado" ? "#15803d" : b.status === "perdido" ? "#b91c1c" : "#a16207";
-            const bg =
-              b.status === "arrematado" ? "#dcfce7" : b.status === "perdido" ? "#fee2e2" : "#fef9c3";
+          {visible.map(({ b, a, view, winning, ended }) => {
+            const meta =
+              view === "ganhando"
+                ? { label: "Ganhando", dot: "🟢", color: "#15803d", bg: "#dcfce7" }
+                : view === "ultrapassado"
+                ? { label: "Ultrapassado", dot: "🔴", color: "#b91c1c", bg: "#fee2e2" }
+                : { label: "Finalizado", dot: "⚫", color: "#525252", bg: "#e7e5e4" };
             return (
-              <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-                <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-stone-800 truncate">{a.name}</div>
-                  <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
-                  <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
+              <button
+                key={b.id}
+                onClick={() => onSelect(a.id)}
+                className="w-full text-left rounded-2xl border border-stone-200 bg-white p-3 shadow-sm active:scale-[0.99] transition-transform"
+              >
+                <div className="flex items-center gap-3">
+                  <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                        style={{ color: meta.color, backgroundColor: meta.bg }}
+                      >
+                        {meta.dot} {meta.label}
+                      </span>
+                    </div>
+                    <div className="text-xs text-stone-500 truncate">
+                      {a.breed} · {a.location}
+                    </div>
+                  </div>
                 </div>
-                <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ color, backgroundColor: bg }}>
-                  {b.status}
-                </span>
-              </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div
+                    className="rounded-lg border p-2"
+                    style={{
+                      borderColor: winning && !ended ? PRIMARY : "#e7e5e4",
+                      backgroundColor: winning && !ended ? "#f0f7ee" : "#fafaf9",
+                    }}
+                  >
+                    <div className="text-[10px] font-semibold uppercase text-stone-500">
+                      Seu lance
+                    </div>
+                    <div
+                      className="text-sm font-bold mt-0.5"
+                      style={{ color: winning && !ended ? PRIMARY : "#1c1917" }}
+                    >
+                      {fmt(b.amount)}
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-lg border p-2"
+                    style={{
+                      borderColor: !winning && !ended ? "#b91c1c" : "#e7e5e4",
+                      backgroundColor: !winning && !ended ? "#fef2f2" : "#fafaf9",
+                    }}
+                  >
+                    <div className="text-[10px] font-semibold uppercase text-stone-500">
+                      Lance atual
+                    </div>
+                    <div
+                      className="text-sm font-bold mt-0.5"
+                      style={{ color: !winning && !ended ? "#b91c1c" : "#1c1917" }}
+                    >
+                      {fmt(a.price)}
+                    </div>
+                  </div>
+                </div>
+              </button>
             );
           })}
         </div>
