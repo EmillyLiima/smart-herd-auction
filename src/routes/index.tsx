@@ -19,7 +19,14 @@ type View =
   | { name: "changePassword" }
   | { name: "purchaseHistory" };
 
-type AnimalStatus = "nao_listado" | "em_leilao" | "finalizado";
+// Canonical statuses: "cadastrado" | "em_leilao" | "vendido".
+// Legacy values ("nao_listado", "finalizado") are kept as aliases so existing UI keeps working.
+type AnimalStatus =
+  | "cadastrado"
+  | "em_leilao"
+  | "vendido"
+  | "nao_listado"
+  | "finalizado";
 type Animal = {
   id: number;
   name: string;
@@ -30,6 +37,7 @@ type Animal = {
   image: string;
   location: string;
   seller: string;
+  sellerId?: number;
   farm: string;
   description: string;
   health: {
@@ -38,14 +46,29 @@ type Animal = {
     notes: string;
   };
   status: AnimalStatus;
+  auctionId?: number;
   auctionEndsAt?: number;
   auctionDurationDays?: number;
 };
 
-type Bid = {
+type AuctionStatus = "ativo" | "finalizado" | "cancelado";
+type Auction = {
   id: number;
   animalId: number;
-  amount: number;
+  startDate: number; // epoch ms
+  endDate: number;   // epoch ms
+  startingPrice: number;
+  status: AuctionStatus;
+};
+
+type Bid = {
+  id: number;
+  userId: number;
+  animalId: number;
+  auctionId?: number;
+  value: number;          // canonical bid value
+  amount: number;         // legacy alias kept for existing UI
+  createdAt: number;      // epoch ms
   status: "em leilão" | "arrematado" | "perdido";
   paid: boolean;
 };
@@ -60,10 +83,13 @@ type Address = {
 };
 
 type User = {
+  id: number;
   fullName: string;
   email: string;
   phone: string;
   cpf: string;
+  cpfOrCnpj: string;
+  createdAt: number;
   city: string;
   state: string;
   avatar: string;
