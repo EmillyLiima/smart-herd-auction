@@ -1309,7 +1309,7 @@ function MyAnimalsScreen({
   const statusBadge = (s: AnimalStatus) => {
     if (s === "em_leilao")
       return { text: "Em leilão", dot: "🟢", bg: "#dcfce7", color: "#15803d" };
-    if (s === "finalizado")
+    if (s === "finalizado" || s === "vendido")
       return { text: "Finalizado", dot: "🔴", bg: "#fee2e2", color: "#b91c1c" };
     return { text: "Não listado", dot: "🟡", bg: "#fef3c7", color: "#a16207" };
   };
@@ -1368,7 +1368,7 @@ function MyAnimalsScreen({
                 </div>
               </div>
 
-              {a.status === "nao_listado" && (
+              {(a.status === "nao_listado" || a.status === "cadastrado") && (
                 <button
                   onClick={() => setListingFor(a)}
                   className="w-full rounded-lg py-2 text-sm font-semibold text-white"
