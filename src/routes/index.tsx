@@ -80,7 +80,7 @@ type Card = {
 };
 
 // ---------- Data ----------
-const SEED_ANIMALS: Animal[] = [
+const SEED_ANIMALS: Animal[] = ([
   {
     id: 1,
     name: "Touro Nelore",
