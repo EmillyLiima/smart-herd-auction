@@ -19,7 +19,14 @@ type View =
   | { name: "changePassword" }
   | { name: "purchaseHistory" };
 
-type AnimalStatus = "nao_listado" | "em_leilao" | "finalizado";
+// Canonical statuses: "cadastrado" | "em_leilao" | "vendido".
+// Legacy values ("nao_listado", "finalizado") are kept as aliases so existing UI keeps working.
+type AnimalStatus =
+  | "cadastrado"
+  | "em_leilao"
+  | "vendido"
+  | "nao_listado"
+  | "finalizado";
 type Animal = {
   id: number;
   name: string;
@@ -30,6 +37,7 @@ type Animal = {
   image: string;
   location: string;
   seller: string;
+  sellerId?: number;
   farm: string;
   description: string;
   health: {
@@ -38,14 +46,29 @@ type Animal = {
     notes: string;
   };
   status: AnimalStatus;
+  auctionId?: number;
   auctionEndsAt?: number;
   auctionDurationDays?: number;
 };
 
-type Bid = {
+type AuctionStatus = "ativo" | "finalizado" | "cancelado";
+type Auction = {
   id: number;
   animalId: number;
-  amount: number;
+  startDate: number; // epoch ms
+  endDate: number;   // epoch ms
+  startingPrice: number;
+  status: AuctionStatus;
+};
+
+type Bid = {
+  id: number;
+  userId: number;
+  animalId: number;
+  auctionId?: number;
+  value: number;          // canonical bid value
+  amount: number;         // legacy alias kept for existing UI
+  createdAt: number;      // epoch ms
   status: "em leilão" | "arrematado" | "perdido";
   paid: boolean;
 };
@@ -60,10 +83,13 @@ type Address = {
 };
 
 type User = {
+  id: number;
   fullName: string;
   email: string;
   phone: string;
   cpf: string;
+  cpfOrCnpj: string;
+  createdAt: number;
   city: string;
   state: string;
   avatar: string;
@@ -188,6 +214,7 @@ function Index() {
   const [user, setUser] = useState<User | null>(null);
   const [animals, setAnimals] = useState<Animal[]>(SEED_ANIMALS);
   const [bids, setBids] = useState<Bid[]>([]);
+  const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [toast, setToast] = useState<string>("");
 
@@ -246,6 +273,20 @@ function Index() {
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
               onList={(id, durationDays, startingPrice) => {
+                const auctionId = Date.now();
+                const startDate = Date.now();
+                const endDate = startDate + durationDays * 24 * 60 * 60 * 1000;
+                setAuctions((all) => [
+                  ...all,
+                  {
+                    id: auctionId,
+                    animalId: id,
+                    startDate,
+                    endDate,
+                    startingPrice,
+                    status: "ativo",
+                  },
+                ]);
                 setAnimals((all) =>
                   all.map((a) =>
                     a.id === id
@@ -253,8 +294,9 @@ function Index() {
                           ...a,
                           status: "em_leilao",
                           price: startingPrice,
+                          auctionId,
                           auctionDurationDays: durationDays,
-                          auctionEndsAt: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+                          auctionEndsAt: endDate,
                         }
                       : a,
                   ),
@@ -293,10 +335,15 @@ function Index() {
               animal={animals.find((a) => a.id === view.animalId)!}
               bids={bids}
               onBid={(amount) => {
+                const animal = animals.find((a) => a.id === view.animalId);
                 const newBid: Bid = {
                   id: Date.now(),
+                  userId: user?.id ?? 0,
                   animalId: view.animalId,
+                  auctionId: animal?.auctionId,
+                  value: amount,
                   amount,
+                  createdAt: Date.now(),
                   status: "em leilão",
                   paid: false,
                 };
@@ -310,6 +357,7 @@ function Index() {
                 return newBid.id;
               }}
               onPaid={(bidId) => {
+                const paidBid = bids.find((x) => x.id === bidId);
                 setBids((b) =>
                   b.map((x) =>
                     x.id === bidId
@@ -317,6 +365,20 @@ function Index() {
                       : x,
                   ),
                 );
+                if (paidBid) {
+                  setAnimals((all) =>
+                    all.map((a) =>
+                      a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
+                    ),
+                  );
+                  if (paidBid.auctionId) {
+                    setAuctions((all) =>
+                      all.map((au) =>
+                        au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
+                      ),
+                    );
+                  }
+                }
                 showToast("Pagamento confirmado! Animal arrematado.");
                 setView({ name: "tab", tab: "bids" });
               }}
@@ -327,7 +389,10 @@ function Index() {
             <AddAnimalScreen
               user={user}
               onSave={(a) => {
-                setAnimals((all) => [{ ...a, id: Date.now() }, ...all]);
+                setAnimals((all) => [
+                  { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
+                  ...all,
+                ]);
                 showToast("Animal cadastrado em Meus animais!");
                 setView({ name: "tab", tab: "myanimals" });
               }}
@@ -513,11 +578,15 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.email || !form.password) return;
+    const cpf = form.cpf || "000.000.000-00";
     onAuth({
+      id: Date.now(),
       fullName: form.fullName || form.email.split("@")[0],
       email: form.email,
       phone: form.phone || "(00) 00000-0000",
-      cpf: form.cpf || "000.000.000-00",
+      cpf,
+      cpfOrCnpj: cpf,
+      createdAt: Date.now(),
       city: form.city || "—",
       state: form.state || "—",
       avatar: "",
@@ -1800,6 +1869,7 @@ function EditProfileScreen({ user, onSave }: { user: User; onSave: (u: User) => 
         e.preventDefault();
         onSave({
           ...f,
+          cpfOrCnpj: f.cpf,
           city: f.address.city || f.city,
           state: f.address.state || f.state,
         });
