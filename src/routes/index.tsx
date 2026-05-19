@@ -539,8 +539,10 @@ function Index() {
                 const nextUser = { ...user, address: addr };
                 setUser(nextUser);
                 showToast("Endereço salvo!");
-                if (view.name === "addressForm" && view.pendingBidId != null) {
-                  completePayment(view.pendingBidId, addr);
+                const pending = view.name === "addressForm" ? view.pendingBidId : undefined;
+                if (pending != null) {
+                  completePayment(pending, addr);
+                  setView({ name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 });
                 } else {
                   setView({ name: "tab", tab: "profile" });
                 }
@@ -548,23 +550,18 @@ function Index() {
             />
           )}
 
-          {view.name === "shipment" && (() => {
-            const sh = shipments.find((s) => s.id === view.shipmentId);
-            if (!sh) return <div className="p-6 text-sm text-stone-500">Envio não encontrado.</div>;
-            const animal = animals.find((a) => a.id === sh.animalId);
-            return (
-              <ShipmentScreen
-                shipment={sh}
-                animal={animal}
-                onAdvance={(next) =>
-                  setShipments((all) =>
-                    all.map((s) => (s.id === sh.id ? { ...s, status: next } : s)),
-                  )
-                }
-                onGoBids={() => setView({ name: "tab", tab: "bids" })}
-              />
-            );
-          })()}
+          {view.name === "shipment" && (
+            <ShipmentBlock
+              shipment={shipments.find((s) => s.id === view.shipmentId)}
+              animals={animals}
+              onAdvance={(next) =>
+                setShipments((all) =>
+                  all.map((s) => (s.id === view.shipmentId ? { ...s, status: next } : s)),
+                )
+              }
+              onGoBids={() => setView({ name: "tab", tab: "bids" })}
+            />
+          )}
         </main>
 
         {view.name !== "auth" && (
