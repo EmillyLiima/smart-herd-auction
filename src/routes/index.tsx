@@ -1869,6 +1869,7 @@ function EditProfileScreen({ user, onSave }: { user: User; onSave: (u: User) => 
         e.preventDefault();
         onSave({
           ...f,
+          cpfOrCnpj: f.cpf,
           city: f.address.city || f.city,
           state: f.address.state || f.state,
         });
