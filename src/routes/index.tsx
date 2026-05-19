@@ -404,6 +404,11 @@ function Index() {
             <DetailScreen
               animal={animals.find((a) => a.id === view.animalId)!}
               bids={bids}
+              paidShipmentId={paidShipmentId}
+              onViewShipment={(id) => {
+                setPaidShipmentId(null);
+                setView({ name: "shipment", shipmentId: id });
+              }}
               onBid={(amount) => {
                 const animal = animals.find((a) => a.id === view.animalId);
                 const newBid: Bid = {
