@@ -2668,3 +2668,28 @@ function ShipmentScreen({
     </div>
   );
 }
+
+function ShipmentBlock({
+  shipment,
+  animals,
+  onAdvance,
+  onGoBids,
+}: {
+  shipment: Shipment | undefined;
+  animals: Animal[];
+  onAdvance: (next: ShipmentStatus) => void;
+  onGoBids: () => void;
+}) {
+  if (!shipment) {
+    return <div className="p-6 text-sm text-stone-500">Envio não encontrado.</div>;
+  }
+  const animal = animals.find((a) => a.id === shipment.animalId);
+  return (
+    <ShipmentScreen
+      shipment={shipment}
+      animal={animal}
+      onAdvance={onAdvance}
+      onGoBids={onGoBids}
+    />
+  );
+}
