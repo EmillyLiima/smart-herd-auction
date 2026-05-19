@@ -171,7 +171,8 @@ const SEED_ANIMALS: Animal[] = ([
       notes: "Produção 30L/dia.",
     },
   },
-];
+] as Omit<Animal, "status">[]).map((a) => ({ ...a, status: "em_leilao" as const }));
+
 
 const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
