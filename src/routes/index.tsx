@@ -19,6 +19,7 @@ type View =
   | { name: "changePassword" }
   | { name: "purchaseHistory" };
 
+type AnimalStatus = "nao_listado" | "em_leilao" | "finalizado";
 type Animal = {
   id: number;
   name: string;
@@ -36,6 +37,9 @@ type Animal = {
     medications: string[];
     notes: string;
   };
+  status: AnimalStatus;
+  auctionEndsAt?: number;
+  auctionDurationDays?: number;
 };
 
 type Bid = {
@@ -76,7 +80,7 @@ type Card = {
 };
 
 // ---------- Data ----------
-const SEED_ANIMALS: Animal[] = [
+const SEED_ANIMALS: Animal[] = ([
   {
     id: 1,
     name: "Touro Nelore",
@@ -167,7 +171,8 @@ const SEED_ANIMALS: Animal[] = [
       notes: "Produção 30L/dia.",
     },
   },
-];
+] as Omit<Animal, "status">[]).map((a) => ({ ...a, status: "em_leilao" as const }));
+
 
 const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -214,7 +219,9 @@ function Index() {
           {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
               animals={animals.filter(
-                (a) => !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
+                (a) =>
+                  a.status === "em_leilao" &&
+                  !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
               )}
               onSelect={(a) => setView({ name: "detail", animalId: a.id })}
               onAddAnimal={() => setView({ name: "addAnimal" })}
@@ -234,6 +241,22 @@ function Index() {
               user={user}
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
+              onList={(id, durationDays, startingPrice) => {
+                setAnimals((all) =>
+                  all.map((a) =>
+                    a.id === id
+                      ? {
+                          ...a,
+                          status: "em_leilao",
+                          price: startingPrice,
+                          auctionDurationDays: durationDays,
+                          auctionEndsAt: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+                        }
+                      : a,
+                  ),
+                );
+                showToast("Animal colocado em leilão!");
+              }}
             />
           )}
 
@@ -301,7 +324,7 @@ function Index() {
               user={user}
               onSave={(a) => {
                 setAnimals((all) => [{ ...a, id: Date.now() }, ...all]);
-                showToast("Animal cadastrado para leilão!");
+                showToast("Animal cadastrado em Meus animais!");
                 setView({ name: "tab", tab: "myanimals" });
               }}
             />
@@ -562,11 +585,11 @@ const PLACEHOLDER_IMG =
   );
 
 // Deterministic auction end time per animal (so countdowns are stable per id)
-function getAuctionEnd(id: number): number {
-  // base epoch + offset minutes — anchored so animals have varying end times
+function getAuctionEnd(a: Animal): number {
+  if (a.auctionEndsAt) return a.auctionEndsAt;
   const base = Date.now();
   const offsets = [75, 180, 8 * 60, 26 * 60, 52 * 60, 3 * 60, 14 * 60];
-  return base + offsets[id % offsets.length] * 60 * 1000;
+  return base + offsets[a.id % offsets.length] * 60 * 1000;
 }
 
 function useCountdown(target: number) {
@@ -716,7 +739,7 @@ function HomeScreen({
 }
 
 function AnimalCard({ animal: a, onClick }: { animal: Animal; onClick: () => void }) {
-  const end = useMemo(() => getAuctionEnd(a.id), [a.id]);
+  const end = useMemo(() => getAuctionEnd(a), [a]);
   const { label, finished, totalMs } = useCountdown(end);
   const lastCalls = !finished && totalMs <= 60 * 60 * 1000; // last hour
 
@@ -1051,12 +1074,24 @@ function MyAnimalsScreen({
   user,
   animals,
   onAdd,
+  onList,
 }: {
   user: User | null;
   animals: Animal[];
   onAdd: () => void;
+  onList: (id: number, durationDays: number, startingPrice: number) => void;
 }) {
   const mine = animals.filter((a) => a.seller === user?.fullName);
+  const [listingFor, setListingFor] = useState<Animal | null>(null);
+
+  const statusBadge = (s: AnimalStatus) => {
+    if (s === "em_leilao")
+      return { text: "Em leilão", dot: "🟢", bg: "#dcfce7", color: "#15803d" };
+    if (s === "finalizado")
+      return { text: "Finalizado", dot: "🔴", bg: "#fee2e2", color: "#b91c1c" };
+    return { text: "Não listado", dot: "🟡", bg: "#fef3c7", color: "#a16207" };
+  };
+
   return (
     <div className="p-4 space-y-3">
       <button
@@ -1064,7 +1099,7 @@ function MyAnimalsScreen({
         className="w-full rounded-lg py-3 font-semibold text-white"
         style={{ backgroundColor: PRIMARY }}
       >
-        + Cadastrar animal para leilão
+        + Cadastrar animal
       </button>
 
       {mine.length === 0 ? (
@@ -1074,17 +1109,173 @@ function MyAnimalsScreen({
           subtitle="Toque no botão acima para começar."
         />
       ) : (
-        mine.map((a) => (
-          <div key={a.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
-              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.weight}kg</div>
-              <div className="text-sm font-bold" style={{ color: PRIMARY }}>{fmt(a.price)}</div>
+        mine.map((a) => {
+          const b = statusBadge(a.status);
+          return (
+            <div
+              key={a.id}
+              className="rounded-xl border border-stone-200 bg-white p-3 space-y-3"
+            >
+              <div className="flex items-center gap-3">
+                <img
+                  src={a.image}
+                  alt={a.name}
+                  className="h-16 w-16 rounded-lg object-cover"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-semibold text-stone-800 truncate">
+                      {a.name}
+                    </div>
+                    <span
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: b.bg, color: b.color }}
+                    >
+                      {b.dot} {b.text}
+                    </span>
+                  </div>
+                  <div className="text-xs text-stone-500 truncate">
+                    {a.breed} · {a.weight}kg
+                  </div>
+                  <div
+                    className="text-sm font-bold"
+                    style={{ color: PRIMARY }}
+                  >
+                    {fmt(a.price)}
+                  </div>
+                </div>
+              </div>
+
+              {a.status === "nao_listado" && (
+                <button
+                  onClick={() => setListingFor(a)}
+                  className="w-full rounded-lg py-2 text-sm font-semibold text-white"
+                  style={{ backgroundColor: PRIMARY }}
+                >
+                  Colocar em leilão
+                </button>
+              )}
             </div>
-          </div>
-        ))
+          );
+        })
       )}
+
+      {listingFor && (
+        <ListAuctionModal
+          animal={listingFor}
+          onClose={() => setListingFor(null)}
+          onConfirm={(days, price) => {
+            onList(listingFor.id, days, price);
+            setListingFor(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ListAuctionModal({
+  animal,
+  onClose,
+  onConfirm,
+}: {
+  animal: Animal;
+  onClose: () => void;
+  onConfirm: (days: number, price: number) => void;
+}) {
+  const [days, setDays] = useState<string>("7");
+  const [price, setPrice] = useState<string>(String(animal.price || 1000));
+  const [error, setError] = useState<string>("");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const d = Number(days);
+    const p = Number(price);
+    if (!Number.isFinite(d) || d < 1 || d > 30) {
+      setError("O leilão deve ter duração entre 1 e 30 dias");
+      return;
+    }
+    if (!Number.isFinite(p) || p <= 0) {
+      setError("Informe um preço inicial válido");
+      return;
+    }
+    setError("");
+    onConfirm(d, p);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
+      onClick={onClose}
+    >
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-2xl bg-white p-5 space-y-4 shadow-xl"
+      >
+        <div>
+          <h3 className="text-lg font-bold text-stone-800">
+            Colocar em leilão
+          </h3>
+          <p className="text-xs text-stone-500 mt-0.5">{animal.name}</p>
+        </div>
+
+        <label className="block">
+          <span className="text-xs font-medium text-stone-600">
+            Duração do leilão (dias)
+          </span>
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+          />
+          <span className="mt-1 block text-[11px] text-stone-500">
+            Mínimo 1 dia · Máximo 30 dias
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-xs font-medium text-stone-600">
+            Preço inicial (R$)
+          </span>
+          <input
+            type="number"
+            min={1}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+          />
+          <span className="mt-1 block text-[11px] text-stone-500">
+            Valor inicial visível para os compradores.
+          </span>
+        </label>
+
+        {error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
+
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 rounded-lg border border-stone-300 py-2.5 text-sm font-semibold text-stone-700"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="flex-1 rounded-lg py-2.5 text-sm font-semibold text-white"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Confirmar
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -1144,6 +1335,7 @@ function AddAnimalScreen({
         medications: f.medications.split(",").map((s) => s.trim()).filter(Boolean),
         notes: f.notes,
       },
+      status: "nao_listado",
     });
   };
 
