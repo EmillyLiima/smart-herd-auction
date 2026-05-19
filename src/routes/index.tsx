@@ -1337,9 +1337,13 @@ function AddAnimalScreen({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const location = `${f.city.trim()}, ${f.state}`;
+    const cap = (s: string) =>
+      s.trim().replace(/\s+/g, " ").split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+    const breed = f.breed === "Outro" ? cap(f.customBreed) : f.breed;
+    if (!breed) return;
     onSave({
       name: f.name,
-      breed: f.breed,
+      breed,
       age: Number(f.age) || 0,
       weight: Number(f.weight) || 0,
       price: Number(f.price) || 1000,
