@@ -1368,7 +1368,7 @@ function MyAnimalsScreen({
                 </div>
               </div>
 
-              {a.status === "nao_listado" && (
+              {(a.status === "nao_listado" || a.status === "cadastrado") && (
                 <button
                   onClick={() => setListingFor(a)}
                   className="w-full rounded-lg py-2 text-sm font-semibold text-white"
