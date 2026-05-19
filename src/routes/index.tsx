@@ -2466,3 +2466,175 @@ function ProducerSignupScreen({
     </form>
   );
 }
+
+// ---------- Address Form ----------
+function AddressFormScreen({
+  initial,
+  defaultName,
+  onSave,
+}: {
+  initial: Address;
+  defaultName?: string;
+  onSave: (a: Address) => void;
+}) {
+  const [f, setF] = useState<Address>({
+    recipientName: initial.recipientName || defaultName || "",
+    street: initial.street || "",
+    number: initial.number || "",
+    complement: initial.complement || "",
+    neighborhood: initial.neighborhood || "",
+    city: initial.city || "",
+    state: initial.state || "",
+    zip: initial.zip || "",
+  });
+  const [err, setErr] = useState("");
+
+  const upd = (k: keyof Address) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      !f.recipientName?.trim() ||
+      !f.zip.trim() ||
+      !f.city.trim() ||
+      !f.state.trim() ||
+      !f.street.trim() ||
+      !f.number.trim()
+    ) {
+      setErr("Preencha todos os campos obrigatórios.");
+      return;
+    }
+    setErr("");
+    onSave(f);
+  };
+
+  return (
+    <form onSubmit={submit} className="p-4 space-y-3">
+      <p className="text-sm text-stone-600">
+        Precisamos do seu endereço para enviar o animal. Os dados ficam salvos para próximas compras.
+      </p>
+
+      <Field label="Nome completo *" value={f.recipientName} onChange={upd("recipientName")} maxLength={120} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="CEP *" value={f.zip} onChange={upd("zip")} placeholder="00000-000" inputMode="numeric" maxLength={9} />
+        <Field label="Estado (UF) *" value={f.state} onChange={upd("state")} maxLength={2} placeholder="SP" />
+      </div>
+      <Field label="Cidade *" value={f.city} onChange={upd("city")} maxLength={80} />
+      <div className="grid grid-cols-[1fr_120px] gap-3">
+        <Field label="Rua *" value={f.street} onChange={upd("street")} maxLength={120} />
+        <Field label="Número *" value={f.number} onChange={upd("number")} maxLength={10} />
+      </div>
+      <Field label="Complemento" value={f.complement} onChange={upd("complement")} maxLength={80} placeholder="Apto, bloco, referência" />
+
+      {err && <p className="text-sm text-red-600">{err}</p>}
+
+      <button
+        type="submit"
+        className="w-full rounded-xl py-3 text-sm font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Salvar endereço
+      </button>
+    </form>
+  );
+}
+
+// ---------- Shipment ----------
+function ShipmentScreen({
+  shipment,
+  animal,
+  onAdvance,
+  onGoBids,
+}: {
+  shipment: Shipment;
+  animal?: Animal;
+  onAdvance: (next: ShipmentStatus) => void;
+  onGoBids: () => void;
+}) {
+  const steps: { key: ShipmentStatus; label: string; emoji: string; color: string }[] = [
+    { key: "processando", label: "Processando", emoji: "🟡", color: "#a16207" },
+    { key: "enviado", label: "Enviado", emoji: "🔵", color: "#1d4ed8" },
+    { key: "entregue", label: "Entregue", emoji: "🟢", color: "#15803d" },
+  ];
+  const currentIdx = steps.findIndex((s) => s.key === shipment.status);
+  const current = steps[currentIdx];
+  const next = steps[currentIdx + 1];
+  const a = shipment.address;
+
+  return (
+    <div className="p-4 space-y-4">
+      <div
+        className="rounded-xl p-4 text-white"
+        style={{ backgroundColor: current.color }}
+      >
+        <div className="text-xs uppercase opacity-80">Status atual</div>
+        <div className="mt-1 text-2xl font-bold">
+          {current.emoji} {current.label}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-stone-200 p-4">
+        <div className="text-xs uppercase text-stone-500 mb-2">Acompanhamento</div>
+        <ol className="space-y-3">
+          {steps.map((s, i) => {
+            const done = i <= currentIdx;
+            return (
+              <li key={s.key} className="flex items-center gap-3">
+                <span
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style={{ backgroundColor: done ? s.color : "#d6d3d1" }}
+                >
+                  {i + 1}
+                </span>
+                <span className={`text-sm ${done ? "text-stone-800 font-medium" : "text-stone-400"}`}>
+                  {s.emoji} {s.label}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className="rounded-xl border border-stone-200 p-4 space-y-1">
+        <div className="text-xs uppercase text-stone-500 mb-1">Pedido</div>
+        <div className="text-sm text-stone-800 font-semibold">{animal?.name ?? "Animal"}</div>
+        <div className="text-xs text-stone-500">{animal?.breed}</div>
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-sm text-stone-600">Valor pago</span>
+          <span className="text-lg font-bold" style={{ color: PRIMARY }}>{fmt(shipment.amount)}</span>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-stone-200 p-4">
+        <div className="text-xs uppercase text-stone-500 mb-2">Endereço de entrega</div>
+        <div className="text-sm text-stone-800 font-medium">{a.recipientName}</div>
+        <div className="text-sm text-stone-600">
+          {a.street}, {a.number}
+          {a.complement ? ` — ${a.complement}` : ""}
+        </div>
+        {a.neighborhood && <div className="text-sm text-stone-600">{a.neighborhood}</div>}
+        <div className="text-sm text-stone-600">
+          {a.city} / {a.state} — CEP {a.zip}
+        </div>
+      </div>
+
+      {next && (
+        <button
+          onClick={() => onAdvance(next.key)}
+          className="w-full rounded-xl border border-stone-200 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+        >
+          Simular próximo status: {next.emoji} {next.label}
+        </button>
+      )}
+
+      <button
+        onClick={onGoBids}
+        className="w-full rounded-xl py-3 text-sm font-semibold text-white"
+        style={{ backgroundColor: PRIMARY }}
+      >
+        Ver meus lances
+      </button>
+    </div>
+  );
+}
