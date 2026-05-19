@@ -236,6 +236,7 @@ function Index() {
               bids={bids}
               animals={animals}
               onGoHome={() => setView({ name: "tab", tab: "home" })}
+              onSelect={(id) => setView({ name: "detail", animalId: id })}
             />
           )}
 
