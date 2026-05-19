@@ -739,7 +739,7 @@ function HomeScreen({
 }
 
 function AnimalCard({ animal: a, onClick }: { animal: Animal; onClick: () => void }) {
-  const end = useMemo(() => getAuctionEnd(a.id), [a.id]);
+  const end = useMemo(() => getAuctionEnd(a), [a]);
   const { label, finished, totalMs } = useCountdown(end);
   const lastCalls = !finished && totalMs <= 60 * 60 * 1000; // last hour
 
