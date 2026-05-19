@@ -273,6 +273,20 @@ function Index() {
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
               onList={(id, durationDays, startingPrice) => {
+                const auctionId = Date.now();
+                const startDate = Date.now();
+                const endDate = startDate + durationDays * 24 * 60 * 60 * 1000;
+                setAuctions((all) => [
+                  ...all,
+                  {
+                    id: auctionId,
+                    animalId: id,
+                    startDate,
+                    endDate,
+                    startingPrice,
+                    status: "ativo",
+                  },
+                ]);
                 setAnimals((all) =>
                   all.map((a) =>
                     a.id === id
@@ -280,8 +294,9 @@ function Index() {
                           ...a,
                           status: "em_leilao",
                           price: startingPrice,
+                          auctionId,
                           auctionDurationDays: durationDays,
-                          auctionEndsAt: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+                          auctionEndsAt: endDate,
                         }
                       : a,
                   ),
