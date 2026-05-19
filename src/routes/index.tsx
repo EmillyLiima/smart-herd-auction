@@ -217,6 +217,7 @@ function Index() {
                 (a) => !bids.some((b) => b.animalId === a.id && b.status === "arrematado"),
               )}
               onSelect={(a) => setView({ name: "detail", animalId: a.id })}
+              onAddAnimal={() => setView({ name: "addAnimal" })}
             />
           )}
 
