@@ -238,6 +238,7 @@ function Index() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
   const [toast, setToast] = useState<string>("");
 
   const showToast = (m: string) => {
@@ -245,49 +246,53 @@ function Index() {
     setTimeout(() => setToast(""), 2200);
   };
 
-  const goTab = (tab: Tab) => setView({ name: "tab", tab });
+  const goTab = (tab: Tab) => {
+    setPaidShipmentId(null);
+    setView({ name: "tab", tab });
+  };
 
   const hasAddress = (u: User | null) => !!(u && u.address && u.address.zip && u.address.street && u.address.city);
 
-  const completePayment = (bidId: number, addr: Address) => {
+  const completePayment = (bidId: number, addr: Address): number | null => {
     const paidBid = bids.find((x) => x.id === bidId);
     setBids((b) =>
       b.map((x) =>
         x.id === bidId ? { ...x, paid: true, status: "arrematado" } : x,
       ),
     );
-    if (paidBid) {
-      setAnimals((all) =>
-        all.map((a) =>
-          a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
+    if (!paidBid) {
+      showToast("Pagamento confirmado!");
+      return null;
+    }
+    setAnimals((all) =>
+      all.map((a) =>
+        a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
+      ),
+    );
+    if (paidBid.auctionId) {
+      setAuctions((all) =>
+        all.map((au) =>
+          au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
         ),
       );
-      if (paidBid.auctionId) {
-        setAuctions((all) =>
-          all.map((au) =>
-            au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
-          ),
-        );
-      }
-      const shipmentId = Date.now();
-      const shipment: Shipment = {
-        id: shipmentId,
-        bidId,
-        animalId: paidBid.animalId,
-        userId: paidBid.userId,
-        amount: paidBid.value,
-        address: addr,
-        status: "processando",
-        createdAt: Date.now(),
-      };
-      setShipments((s) => [shipment, ...s]);
-      showToast("Pagamento confirmado! Acompanhe seu envio.");
-      setView({ name: "shipment", shipmentId });
-      return;
     }
+    const shipmentId = Date.now();
+    const shipment: Shipment = {
+      id: shipmentId,
+      bidId,
+      animalId: paidBid.animalId,
+      userId: paidBid.userId,
+      amount: paidBid.value,
+      address: addr,
+      status: "processando",
+      createdAt: Date.now(),
+    };
+    setShipments((s) => [shipment, ...s]);
+    setPaidShipmentId(shipmentId);
     showToast("Pagamento confirmado!");
-    setView({ name: "tab", tab: "bids" });
+    return shipmentId;
   };
+
 
   return (
     <div className="min-h-screen bg-stone-100">
