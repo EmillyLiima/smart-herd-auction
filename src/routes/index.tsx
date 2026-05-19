@@ -18,7 +18,9 @@ type View =
   | { name: "addCard" }
   | { name: "editCard"; cardId: number }
   | { name: "changePassword" }
-  | { name: "purchaseHistory" };
+  | { name: "purchaseHistory" }
+  | { name: "addressForm"; pendingBidId?: number }
+  | { name: "shipment"; shipmentId: number };
 
 // Canonical statuses: "cadastrado" | "em_leilao" | "vendido".
 // Legacy values ("nao_listado", "finalizado") are kept as aliases so existing UI keeps working.
