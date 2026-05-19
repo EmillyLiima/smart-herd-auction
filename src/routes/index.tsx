@@ -335,10 +335,15 @@ function Index() {
               animal={animals.find((a) => a.id === view.animalId)!}
               bids={bids}
               onBid={(amount) => {
+                const animal = animals.find((a) => a.id === view.animalId);
                 const newBid: Bid = {
                   id: Date.now(),
+                  userId: user?.id ?? 0,
                   animalId: view.animalId,
+                  auctionId: animal?.auctionId,
+                  value: amount,
                   amount,
+                  createdAt: Date.now(),
                   status: "em leilão",
                   paid: false,
                 };
