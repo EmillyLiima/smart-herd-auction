@@ -179,6 +179,9 @@ const fmt = (n: number) =>
 
 const PRIMARY = "#336A29";
 
+const BREEDS = ["Nelore", "Angus", "Brahman", "Hereford", "Gir", "Guzerá", "Senepol", "Charolês"] as const;
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"] as const;
+
 // ---------- Root ----------
 function Index() {
   const [view, setView] = useState<View>({ name: "auth" });
