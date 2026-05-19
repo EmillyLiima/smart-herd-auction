@@ -19,6 +19,7 @@ type View =
   | { name: "changePassword" }
   | { name: "purchaseHistory" };
 
+type AnimalStatus = "nao_listado" | "em_leilao" | "finalizado";
 type Animal = {
   id: number;
   name: string;
@@ -36,6 +37,9 @@ type Animal = {
     medications: string[];
     notes: string;
   };
+  status: AnimalStatus;
+  auctionEndsAt?: number;
+  auctionDurationDays?: number;
 };
 
 type Bid = {
