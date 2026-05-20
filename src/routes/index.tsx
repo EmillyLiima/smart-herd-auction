@@ -379,19 +379,16 @@ function Index() {
           {view.name === "tab" && view.tab === "profile" && user && (
             <ProfileScreen
               user={user}
-              cards={cards}
               bids={bids}
               animals={animals}
               onEdit={() => setView({ name: "editProfile" })}
-              onAddCard={() => setView({ name: "addCard" })}
-              onEditCard={(id) => setView({ name: "editCard", cardId: id })}
-              onRemoveCard={(id) => {
-                setCards((cs) => cs.filter((c) => c.id !== id));
-                showToast("Cartão removido.");
-              }}
               onGoTab={(t) => setView({ name: "tab", tab: t })}
               onPurchaseHistory={() => setView({ name: "purchaseHistory" })}
               onChangePassword={() => setView({ name: "changePassword" })}
+              onChangeEmail={(newEmail) => {
+                setUser({ ...user, email: newEmail });
+                showToast("E-mail atualizado.");
+              }}
               onAvatarChange={(url) => setUser({ ...user, avatar: url })}
               onLogout={() => {
                 setUser(null);
