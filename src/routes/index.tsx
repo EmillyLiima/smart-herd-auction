@@ -1065,9 +1065,17 @@ function DetailScreen({
   const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
   const { finished: timeFinished } = useCountdown(auctionEnd);
   const auctionEnded = animal.status === "vendido" || timeFinished;
-  // User won if their placed bid is the latest (highest) one for the animal.
-  const userIsWinner = bidId !== null && animalBids[0]?.id === bidId;
+  // Winner is determined by the global bid list (survives navigation/refresh).
+  const winningBid = animalBids[0] ?? null;
+  const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
+  const userHighestBid = useMemo(
+    () => animalBids.find((b) => b.userId === currentUserId) ?? null,
+    [animalBids, currentUserId],
+  );
+  const userHasBid = userHighestBid !== null || bidId !== null;
   const canPay = auctionEnded && userIsWinner;
+  const winnerBidId = winningBid?.id ?? bidId;
+  const displayAmount = winningBid?.value ?? confirmedAmount;
 
   const [pixCode, setPixCode] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
