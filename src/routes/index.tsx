@@ -1072,9 +1072,10 @@ function DetailScreen({
   onViewShipment: (id: number) => void;
   currentUserId: number;
 }) {
-  const [bid, setBid] = useState(animal.price + 100);
+  const [bid, setBid] = useState<number | "">(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
   const [confirmedAmount, setConfirmedAmount] = useState(0);
+  const [bidError, setBidError] = useState<string>("");
 
   const animalBids = useMemo(
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
@@ -1092,11 +1093,14 @@ function DetailScreen({
   const auctionEnded = animal.status === "vendido" || timeFinished;
   // Winner is determined by the highest bid in the global bid list (survives navigation).
   const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
+  const userHasAnyBid = animalBids.some((b) => b.userId === currentUserId);
   const userHighestBid = useMemo(
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
     [animalBids, currentUserId],
   );
-  
+  const currentTop = winningBid?.value ?? animal.price;
+  const minNextBid = currentTop + 100;
+
   const canPay = auctionEnded && userIsWinner;
   const winnerBidId = winningBid?.id ?? bidId;
   const displayAmount = winningBid?.value ?? confirmedAmount;
@@ -1105,10 +1109,28 @@ function DetailScreen({
   const [paying, setPaying] = useState(false);
 
   const place = () => {
-    if (bid <= animal.price) return;
-    const id = onBid(bid);
+    setBidError("");
+    if (bid === "" || bid === null || Number.isNaN(Number(bid))) {
+      setBidError("Informe um valor para o lance.");
+      return;
+    }
+    const value = Number(bid);
+    if (value <= 0) {
+      setBidError("O valor do lance deve ser maior que zero.");
+      return;
+    }
+    if (value === currentTop) {
+      setBidError("Seu lance não pode ser igual ao lance atual.");
+      return;
+    }
+    if (value <= currentTop) {
+      setBidError(`Seu lance deve ser maior que ${fmt(currentTop)}.`);
+      return;
+    }
+    const id = onBid(value);
     setBidId(id);
-    setConfirmedAmount(bid);
+    setConfirmedAmount(value);
+    setBid(value + 100);
   };
 
   const generatePix = () => {
@@ -1137,16 +1159,49 @@ function DetailScreen({
               <h2 className="text-xl font-bold text-stone-800">{animal.name}</h2>
               <p className="text-sm text-stone-500">{animal.breed} · {animal.location}</p>
             </div>
-            <span className="rounded-full px-2 py-1 text-[10px] font-semibold text-white" style={{ backgroundColor: PRIMARY }}>
-              EM LEILÃO
+            <span
+              className="rounded-full px-2 py-1 text-[10px] font-semibold text-white"
+              style={{ backgroundColor: auctionEnded ? "#78716c" : PRIMARY }}
+            >
+              {auctionEnded ? "ENCERRADO" : "EM LEILÃO"}
             </span>
           </div>
         </div>
 
+        {/* Live bid status feedback */}
+        {!auctionEnded && userHasAnyBid && (
+          userIsWinner ? (
+            <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
+              🏆 Você está ganhando
+            </div>
+          ) : (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+              ⚠️ Você foi superado
+            </div>
+          )
+        )}
+
+        {/* Auction ended outcome */}
+        {auctionEnded && (
+          userIsWinner ? (
+            <div className="rounded-lg border border-green-300 bg-green-50 px-3 py-3 text-center">
+              <div className="text-lg font-bold text-green-800">🎉 Você ganhou!</div>
+              <p className="text-xs text-green-700 mt-1">Finalize o pagamento abaixo.</p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-3 text-center">
+              <div className="text-sm font-semibold text-stone-700">Leilão encerrado</div>
+              <p className="text-xs text-stone-500 mt-1">
+                {winningBid ? "Outro participante venceu este leilão." : "Nenhum lance foi registrado."}
+              </p>
+            </div>
+          )
+        )}
+
         <div className="grid grid-cols-3 gap-2">
           <Stat label="Peso" value={`${animal.weight} kg`} />
           <Stat label="Idade" value={`${animal.age} anos`} />
-          <Stat label="Lance atual" value={fmt(animal.price)} />
+          <Stat label="Lance atual" value={fmt(currentTop)} />
         </div>
 
         <Section title="Vendedor">
@@ -1220,20 +1275,27 @@ function DetailScreen({
         ) : !canPay ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             {auctionEnded ? (
-              <p className="text-sm text-stone-600">Leilão encerrado.</p>
+              <p className="text-sm text-stone-600">Leilão encerrado. Novos lances não são aceitos.</p>
             ) : (
               <>
                 <label className="text-sm font-medium text-stone-700">
-                  Seu lance (mínimo {fmt(animal.price + 100)})
+                  Seu lance (mínimo {fmt(minNextBid)})
                 </label>
                 <input
                   type="number"
                   value={bid}
-                  min={animal.price + 100}
+                  min={minNextBid}
                   step={100}
-                  onChange={(e) => setBid(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setBid(v === "" ? "" : Number(v));
+                    if (bidError) setBidError("");
+                  }}
                   className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
                 />
+                {bidError && (
+                  <p className="mt-2 text-xs font-medium text-red-600">{bidError}</p>
+                )}
                 <button
                   onClick={place}
                   className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
