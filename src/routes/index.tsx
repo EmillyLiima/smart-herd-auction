@@ -1177,69 +1177,99 @@ function DetailScreen({
           </div>
         ) : bidId === null ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
-            <label className="text-sm font-medium text-stone-700">
-              Seu lance (mínimo {fmt(animal.price + 100)})
-            </label>
-            <input
-              type="number"
-              value={bid}
-              min={animal.price + 100}
-              step={100}
-              onChange={(e) => setBid(Number(e.target.value))}
-              className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
-            />
-            <button
-              onClick={place}
-              className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
-              style={{ backgroundColor: PRIMARY }}
-            >
-              Dar lance
-            </button>
+            {auctionEnded ? (
+              <p className="text-sm text-stone-600">Leilão encerrado.</p>
+            ) : (
+              <>
+                <label className="text-sm font-medium text-stone-700">
+                  Seu lance (mínimo {fmt(animal.price + 100)})
+                </label>
+                <input
+                  type="number"
+                  value={bid}
+                  min={animal.price + 100}
+                  step={100}
+                  onChange={(e) => setBid(Number(e.target.value))}
+                  className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
+                />
+                <button
+                  onClick={place}
+                  className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
+                  style={{ backgroundColor: PRIMARY }}
+                >
+                  Dar lance
+                </button>
+              </>
+            )}
+            {!auctionEnded && animal.status === "em_leilao" && (
+              <button
+                onClick={onEndAuction}
+                className="mt-3 w-full rounded-lg border border-amber-300 bg-amber-50 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                ⚡ Simular fim do leilão
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
             <div className="rounded-lg border border-green-200 bg-green-50 p-4">
               <div className="font-semibold" style={{ color: PRIMARY }}>✓ Lance confirmado</div>
               <p className="text-sm text-stone-600 mt-1">
-                Lance de {fmt(confirmedAmount)} registrado. Finalize o pagamento abaixo.
+                Lance de {fmt(confirmedAmount)} registrado.
+                {canPay
+                  ? " Você venceu o leilão — finalize o pagamento abaixo."
+                  : " Aguardando o fim do leilão para liberar pagamento."}
               </p>
             </div>
 
-            <div className="rounded-xl border border-stone-200 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-stone-600">Valor final</span>
-                <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
-              </div>
-              <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
-            </div>
-
-            {!pixCode ? (
+            {!canPay && animal.status === "em_leilao" && (
               <button
-                onClick={generatePix}
-                className="w-full rounded-lg py-3 font-semibold text-white"
-                style={{ backgroundColor: PRIMARY }}
+                onClick={onEndAuction}
+                className="w-full rounded-lg border border-amber-300 bg-amber-50 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100"
               >
-                Gerar Pix
+                ⚡ Simular fim do leilão
               </button>
-            ) : (
+            )}
+
+            {canPay && (
               <>
-                <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
-                  <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
-                  <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
-                    {pixCode}
+                <div className="rounded-xl border border-stone-200 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-stone-600">Valor final</span>
+                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
                   </div>
-                  <div className="mt-3 flex justify-center">
-                    <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
-                  </div>
+                  <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
                 </div>
-                <button
-                  onClick={confirm}
-                  disabled={paying}
-                  className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
-                  style={{ backgroundColor: PRIMARY }}
-                >
-                  {paying ? "Processando..." : "Confirmar pagamento"}
-                </button>
+
+                {!pixCode ? (
+                  <button
+                    onClick={generatePix}
+                    className="w-full rounded-lg py-3 font-semibold text-white"
+                    style={{ backgroundColor: PRIMARY }}
+                  >
+                    Gerar Pix
+                  </button>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+                      <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
+                      <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
+                        {pixCode}
+                      </div>
+                      <div className="mt-3 flex justify-center">
+                        <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
+                      </div>
+                    </div>
+                    <button
+                      onClick={confirm}
+                      disabled={paying}
+                      className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
+                      style={{ backgroundColor: PRIMARY }}
+                    >
+                      {paying ? "Processando..." : "Confirmar pagamento"}
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
