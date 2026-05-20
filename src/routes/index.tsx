@@ -1951,54 +1951,6 @@ function ProfileScreen({
         )}
       </SectionWithIcon>
 
-      {/* Payment methods */}
-      <SectionWithIcon title="Métodos de pagamento" icon={<IconCard />}>
-        {cards.length === 0 ? (
-          <p className="text-sm text-stone-500">Nenhum cartão cadastrado.</p>
-        ) : (
-          <div className="space-y-2">
-            {cards.map((c) => (
-              <div key={c.id} className="rounded-lg border border-stone-200 p-3">
-                <div className="flex items-center gap-3">
-                  <BrandBadge brand={c.brand} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-stone-800">
-                      {c.brand} **** {c.last4}
-                    </div>
-                    <div className="text-xs text-stone-500 truncate">
-                      {c.holder} · val. {c.exp}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    onClick={() => onEditCard(c.id)}
-                    className="flex-1 rounded-md border border-stone-200 py-1.5 text-xs font-medium hover:bg-stone-50"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (confirm(`Remover cartão ${c.brand} **** ${c.last4}?`)) onRemoveCard(c.id);
-                    }}
-                    className="flex-1 rounded-md border border-red-200 text-red-600 py-1.5 text-xs font-medium hover:bg-red-50"
-                  >
-                    Remover
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <button
-          onClick={onAddCard}
-          className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white"
-          style={{ backgroundColor: PRIMARY }}
-        >
-          + Adicionar cartão de crédito
-        </button>
-      </SectionWithIcon>
-
       {/* Security */}
       <SectionWithIcon title="Segurança" icon={<IconLock />}>
         <button
@@ -2008,6 +1960,40 @@ function ProfileScreen({
           <span className="font-medium text-stone-800">Alterar senha</span>
           <span className="text-stone-400">›</span>
         </button>
+
+        <div className="mt-3 rounded-lg border border-stone-200 p-3 space-y-2">
+          <div>
+            <label className="text-xs font-medium text-stone-600">E-mail atual</label>
+            <input
+              type="email"
+              value={user.email}
+              disabled
+              className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-2 text-sm text-stone-600"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-stone-600">Novo e-mail</label>
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="novo@email.com"
+              className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm focus:border-[#336A29] focus:outline-none"
+            />
+          </div>
+          <button
+            onClick={() => {
+              if (!newEmail || !/.+@.+\..+/.test(newEmail)) return;
+              onChangeEmail(newEmail);
+              setNewEmail("");
+            }}
+            disabled={!newEmail}
+            className="w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Alterar e-mail
+          </button>
+        </div>
       </SectionWithIcon>
 
       <button
