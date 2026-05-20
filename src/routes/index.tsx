@@ -19,7 +19,7 @@ type View =
   | { name: "editCard"; cardId: number }
   | { name: "changePassword" }
   | { name: "purchaseHistory" }
-  | { name: "addressForm"; pendingBidId?: number }
+  | { name: "addressForm"; pendingBidId?: number; returnTo?: "detail" | "purchaseHistory" }
   | { name: "shipment"; shipmentId: number };
 
 // Canonical statuses: "cadastrado" | "em_leilao" | "vendido".
@@ -441,7 +441,7 @@ function Index() {
               }}
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
-                  setView({ name: "addressForm", pendingBidId: bidId });
+                  setView({ name: "addressForm", pendingBidId: bidId, returnTo: "detail" });
                   showToast("Cadastre seu endereço para concluir a entrega.");
                   return;
                 }
@@ -536,7 +536,19 @@ function Index() {
           )}
 
           {view.name === "purchaseHistory" && (
-            <PurchaseHistoryScreen bids={bids} animals={animals} />
+            <PurchaseHistoryScreen
+              bids={bids}
+              animals={animals}
+              currentUserId={user?.id ?? 0}
+              onPay={(bidId) => {
+                if (!hasAddress(user)) {
+                  setView({ name: "addressForm", pendingBidId: bidId, returnTo: "purchaseHistory" });
+                  showToast("Cadastre seu endereço para concluir a entrega.");
+                  return;
+                }
+                completePayment(bidId, user!.address);
+              }}
+            />
           )}
 
           {view.name === "addressForm" && user && (
@@ -548,9 +560,14 @@ function Index() {
                 setUser(nextUser);
                 showToast("Endereço salvo!");
                 const pending = view.name === "addressForm" ? view.pendingBidId : undefined;
-                if (pending != null) {
+                  if (pending != null) {
+                    const returnTo = view.name === "addressForm" ? view.returnTo : undefined;
                   completePayment(pending, addr);
-                  setView({ name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 });
+                    setView(
+                      returnTo === "purchaseHistory"
+                        ? { name: "purchaseHistory" }
+                        : { name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 },
+                    );
                 } else {
                   setView({ name: "tab", tab: "profile" });
                 }
