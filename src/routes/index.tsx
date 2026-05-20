@@ -1193,7 +1193,7 @@ function DetailScreen({
               Ver envio
             </button>
           </div>
-        ) : bidId === null ? (
+        ) : !userHasBid && !canPay ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             {auctionEnded ? (
               <p className="text-sm text-stone-600">Leilão encerrado.</p>
