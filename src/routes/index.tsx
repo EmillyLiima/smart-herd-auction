@@ -1159,16 +1159,44 @@ function DetailScreen({
               <h2 className="text-xl font-bold text-stone-800">{animal.name}</h2>
               <p className="text-sm text-stone-500">{animal.breed} · {animal.location}</p>
             </div>
-            <span className="rounded-full px-2 py-1 text-[10px] font-semibold text-white" style={{ backgroundColor: PRIMARY }}>
-              EM LEILÃO
+            <span
+              className="rounded-full px-2 py-1 text-[10px] font-semibold text-white"
+              style={{ backgroundColor: auctionEnded ? "#78716c" : PRIMARY }}
+            >
+              {auctionEnded ? "ENCERRADO" : "EM LEILÃO"}
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <Stat label="Peso" value={`${animal.weight} kg`} />
-          <Stat label="Idade" value={`${animal.age} anos`} />
-          <Stat label="Lance atual" value={fmt(animal.price)} />
+        {/* Live bid status feedback */}
+        {!auctionEnded && userHasAnyBid && (
+          userIsWinner ? (
+            <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">
+              🏆 Você está ganhando
+            </div>
+          ) : (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+              ⚠️ Você foi superado
+            </div>
+          )
+        )}
+
+        {/* Auction ended outcome */}
+        {auctionEnded && (
+          userIsWinner ? (
+            <div className="rounded-lg border border-green-300 bg-green-50 px-3 py-3 text-center">
+              <div className="text-lg font-bold text-green-800">🎉 Você ganhou!</div>
+              <p className="text-xs text-green-700 mt-1">Finalize o pagamento abaixo.</p>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-3 text-center">
+              <div className="text-sm font-semibold text-stone-700">Leilão encerrado</div>
+              <p className="text-xs text-stone-500 mt-1">
+                {winningBid ? "Outro participante venceu este leilão." : "Nenhum lance foi registrado."}
+              </p>
+            </div>
+          )
+        )}
         </div>
 
         <Section title="Vendedor">
