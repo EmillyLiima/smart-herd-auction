@@ -1080,11 +1080,17 @@ function DetailScreen({
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
     [bids, animal.id],
   );
+  const winningBid = useMemo(
+    () =>
+      bids
+        .filter((b) => b.animalId === animal.id)
+        .sort((a, b) => b.value - a.value || b.createdAt - a.createdAt)[0] ?? null,
+    [bids, animal.id],
+  );
   const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
   const { finished: timeFinished } = useCountdown(auctionEnd);
   const auctionEnded = animal.status === "vendido" || timeFinished;
-  // Winner is determined by the global bid list (survives navigation/refresh).
-  const winningBid = animalBids[0] ?? null;
+  // Winner is determined by the highest bid in the global bid list (survives navigation).
   const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
   const userHighestBid = useMemo(
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
