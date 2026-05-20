@@ -401,6 +401,7 @@ function Index() {
             <DetailScreen
               animal={animals.find((a) => a.id === view.animalId)!}
               bids={bids}
+              currentUserId={user?.id ?? 0}
               paidShipmentId={paidShipmentId}
               onViewShipment={(id) => {
                 setPaidShipmentId(null);
@@ -1043,6 +1044,7 @@ function DetailScreen({
   onEndAuction,
   paidShipmentId,
   onViewShipment,
+  currentUserId,
 }: {
   animal: Animal;
   bids: Bid[];
@@ -1051,6 +1053,7 @@ function DetailScreen({
   onEndAuction: () => void;
   paidShipmentId: number | null;
   onViewShipment: (id: number) => void;
+  currentUserId: number;
 }) {
   const [bid, setBid] = useState(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
@@ -1063,9 +1066,17 @@ function DetailScreen({
   const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
   const { finished: timeFinished } = useCountdown(auctionEnd);
   const auctionEnded = animal.status === "vendido" || timeFinished;
-  // User won if their placed bid is the latest (highest) one for the animal.
-  const userIsWinner = bidId !== null && animalBids[0]?.id === bidId;
+  // Winner is determined by the global bid list (survives navigation/refresh).
+  const winningBid = animalBids[0] ?? null;
+  const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
+  const userHighestBid = useMemo(
+    () => animalBids.find((b) => b.userId === currentUserId) ?? null,
+    [animalBids, currentUserId],
+  );
+  const userHasBid = userHighestBid !== null || bidId !== null;
   const canPay = auctionEnded && userIsWinner;
+  const winnerBidId = winningBid?.id ?? bidId;
+  const displayAmount = winningBid?.value ?? confirmedAmount;
 
   const [pixCode, setPixCode] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -1087,9 +1098,10 @@ function DetailScreen({
   };
 
   const confirm = () => {
-    if (!bidId) return;
+    const idToPay = winnerBidId;
+    if (!idToPay) return;
     setPaying(true);
-    setTimeout(() => onPaid(bidId), 900);
+    setTimeout(() => onPaid(idToPay), 900);
   };
 
   return (
@@ -1182,7 +1194,7 @@ function DetailScreen({
               Ver envio
             </button>
           </div>
-        ) : bidId === null ? (
+        ) : !userHasBid && !canPay ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             {auctionEnded ? (
               <p className="text-sm text-stone-600">Leilão encerrado.</p>
@@ -1222,7 +1234,7 @@ function DetailScreen({
             <div className="rounded-lg border border-green-200 bg-green-50 p-4">
               <div className="font-semibold" style={{ color: PRIMARY }}>✓ Lance confirmado</div>
               <p className="text-sm text-stone-600 mt-1">
-                Lance de {fmt(confirmedAmount)} registrado.
+                Lance de {fmt(userHighestBid?.value ?? confirmedAmount)} registrado.
                 {canPay
                   ? " Você venceu o leilão — finalize o pagamento abaixo."
                   : " Aguardando o fim do leilão para liberar pagamento."}
@@ -1243,7 +1255,7 @@ function DetailScreen({
                 <div className="rounded-xl border border-stone-200 p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-stone-600">Valor final</span>
-                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
+                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(displayAmount)}</span>
                   </div>
                   <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
                 </div>
