@@ -1097,9 +1097,10 @@ function DetailScreen({
   };
 
   const confirm = () => {
-    if (!bidId) return;
+    const idToPay = winnerBidId;
+    if (!idToPay) return;
     setPaying(true);
-    setTimeout(() => onPaid(bidId), 900);
+    setTimeout(() => onPaid(idToPay), 900);
   };
 
   return (
