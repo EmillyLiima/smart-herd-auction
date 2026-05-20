@@ -1233,7 +1233,7 @@ function DetailScreen({
             <div className="rounded-lg border border-green-200 bg-green-50 p-4">
               <div className="font-semibold" style={{ color: PRIMARY }}>✓ Lance confirmado</div>
               <p className="text-sm text-stone-600 mt-1">
-                Lance de {fmt(confirmedAmount)} registrado.
+                Lance de {fmt(userHighestBid?.value ?? confirmedAmount)} registrado.
                 {canPay
                   ? " Você venceu o leilão — finalize o pagamento abaixo."
                   : " Aguardando o fim do leilão para liberar pagamento."}
