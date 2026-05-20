@@ -748,7 +748,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
       <div className="flex flex-col items-center">
         <img src={logo} alt="agrobov" className="h-28 w-28 rounded-2xl object-cover shadow-lg" />
         <h1 className="mt-3 text-2xl font-bold" style={{ color: PRIMARY }}>agrobov</h1>
-        <p className="text-sm text-stone-500">Leilão de gado online</p>
+        <p className="text-sm text-stone-500 font-bold">Transparência e bons negócios em leilões</p>
       </div>
 
       <div className="mt-6 flex w-full rounded-lg bg-stone-100 p-1">
