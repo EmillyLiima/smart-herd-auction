@@ -379,19 +379,16 @@ function Index() {
           {view.name === "tab" && view.tab === "profile" && user && (
             <ProfileScreen
               user={user}
-              cards={cards}
               bids={bids}
               animals={animals}
               onEdit={() => setView({ name: "editProfile" })}
-              onAddCard={() => setView({ name: "addCard" })}
-              onEditCard={(id) => setView({ name: "editCard", cardId: id })}
-              onRemoveCard={(id) => {
-                setCards((cs) => cs.filter((c) => c.id !== id));
-                showToast("Cartão removido.");
-              }}
               onGoTab={(t) => setView({ name: "tab", tab: t })}
               onPurchaseHistory={() => setView({ name: "purchaseHistory" })}
               onChangePassword={() => setView({ name: "changePassword" })}
+              onChangeEmail={(newEmail) => {
+                setUser({ ...user, email: newEmail });
+                showToast("E-mail atualizado.");
+              }}
               onAvatarChange={(url) => setUser({ ...user, avatar: url })}
               onLogout={() => {
                 setUser(null);
@@ -430,6 +427,16 @@ function Index() {
                 );
                 showToast("Lance registrado com sucesso!");
                 return newBid.id;
+              }}
+              onEndAuction={() => {
+                setAnimals((all) =>
+                  all.map((a) =>
+                    a.id === view.animalId
+                      ? { ...a, status: "vendido", auctionEndsAt: Date.now() }
+                      : a,
+                  ),
+                );
+                showToast("Leilão encerrado. Pagamento liberado.");
               }}
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
@@ -1033,6 +1040,7 @@ function DetailScreen({
   bids,
   onBid,
   onPaid,
+  onEndAuction,
   paidShipmentId,
   onViewShipment,
 }: {
@@ -1040,6 +1048,7 @@ function DetailScreen({
   bids: Bid[];
   onBid: (amount: number) => number;
   onPaid: (bidId: number) => void;
+  onEndAuction: () => void;
   paidShipmentId: number | null;
   onViewShipment: (id: number) => void;
 }) {
@@ -1051,6 +1060,13 @@ function DetailScreen({
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
     [bids, animal.id],
   );
+  const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
+  const { finished: timeFinished } = useCountdown(auctionEnd);
+  const auctionEnded = animal.status === "vendido" || timeFinished;
+  // User won if their placed bid is the latest (highest) one for the animal.
+  const userIsWinner = bidId !== null && animalBids[0]?.id === bidId;
+  const canPay = auctionEnded && userIsWinner;
+
   const [pixCode, setPixCode] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
@@ -1168,69 +1184,99 @@ function DetailScreen({
           </div>
         ) : bidId === null ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
-            <label className="text-sm font-medium text-stone-700">
-              Seu lance (mínimo {fmt(animal.price + 100)})
-            </label>
-            <input
-              type="number"
-              value={bid}
-              min={animal.price + 100}
-              step={100}
-              onChange={(e) => setBid(Number(e.target.value))}
-              className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
-            />
-            <button
-              onClick={place}
-              className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
-              style={{ backgroundColor: PRIMARY }}
-            >
-              Dar lance
-            </button>
+            {auctionEnded ? (
+              <p className="text-sm text-stone-600">Leilão encerrado.</p>
+            ) : (
+              <>
+                <label className="text-sm font-medium text-stone-700">
+                  Seu lance (mínimo {fmt(animal.price + 100)})
+                </label>
+                <input
+                  type="number"
+                  value={bid}
+                  min={animal.price + 100}
+                  step={100}
+                  onChange={(e) => setBid(Number(e.target.value))}
+                  className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
+                />
+                <button
+                  onClick={place}
+                  className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
+                  style={{ backgroundColor: PRIMARY }}
+                >
+                  Dar lance
+                </button>
+              </>
+            )}
+            {!auctionEnded && animal.status === "em_leilao" && (
+              <button
+                onClick={onEndAuction}
+                className="mt-3 w-full rounded-lg border border-amber-300 bg-amber-50 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                ⚡ Simular fim do leilão
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
             <div className="rounded-lg border border-green-200 bg-green-50 p-4">
               <div className="font-semibold" style={{ color: PRIMARY }}>✓ Lance confirmado</div>
               <p className="text-sm text-stone-600 mt-1">
-                Lance de {fmt(confirmedAmount)} registrado. Finalize o pagamento abaixo.
+                Lance de {fmt(confirmedAmount)} registrado.
+                {canPay
+                  ? " Você venceu o leilão — finalize o pagamento abaixo."
+                  : " Aguardando o fim do leilão para liberar pagamento."}
               </p>
             </div>
 
-            <div className="rounded-xl border border-stone-200 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-stone-600">Valor final</span>
-                <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
-              </div>
-              <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
-            </div>
-
-            {!pixCode ? (
+            {!canPay && animal.status === "em_leilao" && (
               <button
-                onClick={generatePix}
-                className="w-full rounded-lg py-3 font-semibold text-white"
-                style={{ backgroundColor: PRIMARY }}
+                onClick={onEndAuction}
+                className="w-full rounded-lg border border-amber-300 bg-amber-50 py-2.5 text-sm font-semibold text-amber-800 hover:bg-amber-100"
               >
-                Gerar Pix
+                ⚡ Simular fim do leilão
               </button>
-            ) : (
+            )}
+
+            {canPay && (
               <>
-                <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
-                  <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
-                  <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
-                    {pixCode}
+                <div className="rounded-xl border border-stone-200 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-stone-600">Valor final</span>
+                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
                   </div>
-                  <div className="mt-3 flex justify-center">
-                    <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
-                  </div>
+                  <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
                 </div>
-                <button
-                  onClick={confirm}
-                  disabled={paying}
-                  className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
-                  style={{ backgroundColor: PRIMARY }}
-                >
-                  {paying ? "Processando..." : "Confirmar pagamento"}
-                </button>
+
+                {!pixCode ? (
+                  <button
+                    onClick={generatePix}
+                    className="w-full rounded-lg py-3 font-semibold text-white"
+                    style={{ backgroundColor: PRIMARY }}
+                  >
+                    Gerar Pix
+                  </button>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+                      <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
+                      <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
+                        {pixCode}
+                      </div>
+                      <div className="mt-3 flex justify-center">
+                        <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
+                      </div>
+                    </div>
+                    <button
+                      onClick={confirm}
+                      disabled={paying}
+                      className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
+                      style={{ backgroundColor: PRIMARY }}
+                    >
+                      {paying ? "Processando..." : "Confirmar pagamento"}
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -1799,33 +1845,28 @@ function AddAnimalScreen({
 // ---------- Profile ----------
 function ProfileScreen({
   user,
-  cards,
   bids,
   animals,
   onEdit,
-  onAddCard,
-  onEditCard,
-  onRemoveCard,
   onGoTab,
   onPurchaseHistory,
   onChangePassword,
+  onChangeEmail,
   onAvatarChange,
   onLogout,
 }: {
   user: User;
-  cards: Card[];
   bids: Bid[];
   animals: Animal[];
   onEdit: () => void;
-  onAddCard: () => void;
-  onEditCard: (id: number) => void;
-  onRemoveCard: (id: number) => void;
   onGoTab: (t: Tab) => void;
   onPurchaseHistory: () => void;
   onChangePassword: () => void;
+  onChangeEmail: (newEmail: string) => void;
   onAvatarChange: (url: string) => void;
   onLogout: () => void;
 }) {
+  const [newEmail, setNewEmail] = useState("");
   const onAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1907,54 +1948,6 @@ function ProfileScreen({
         )}
       </SectionWithIcon>
 
-      {/* Payment methods */}
-      <SectionWithIcon title="Métodos de pagamento" icon={<IconCard />}>
-        {cards.length === 0 ? (
-          <p className="text-sm text-stone-500">Nenhum cartão cadastrado.</p>
-        ) : (
-          <div className="space-y-2">
-            {cards.map((c) => (
-              <div key={c.id} className="rounded-lg border border-stone-200 p-3">
-                <div className="flex items-center gap-3">
-                  <BrandBadge brand={c.brand} />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-stone-800">
-                      {c.brand} **** {c.last4}
-                    </div>
-                    <div className="text-xs text-stone-500 truncate">
-                      {c.holder} · val. {c.exp}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <button
-                    onClick={() => onEditCard(c.id)}
-                    className="flex-1 rounded-md border border-stone-200 py-1.5 text-xs font-medium hover:bg-stone-50"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (confirm(`Remover cartão ${c.brand} **** ${c.last4}?`)) onRemoveCard(c.id);
-                    }}
-                    className="flex-1 rounded-md border border-red-200 text-red-600 py-1.5 text-xs font-medium hover:bg-red-50"
-                  >
-                    Remover
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <button
-          onClick={onAddCard}
-          className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white"
-          style={{ backgroundColor: PRIMARY }}
-        >
-          + Adicionar cartão de crédito
-        </button>
-      </SectionWithIcon>
-
       {/* Security */}
       <SectionWithIcon title="Segurança" icon={<IconLock />}>
         <button
@@ -1964,6 +1957,40 @@ function ProfileScreen({
           <span className="font-medium text-stone-800">Alterar senha</span>
           <span className="text-stone-400">›</span>
         </button>
+
+        <div className="mt-3 rounded-lg border border-stone-200 p-3 space-y-2">
+          <div>
+            <label className="text-xs font-medium text-stone-600">E-mail atual</label>
+            <input
+              type="email"
+              value={user.email}
+              disabled
+              className="mt-1 w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-2 text-sm text-stone-600"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-stone-600">Novo e-mail</label>
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="novo@email.com"
+              className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm focus:border-[#336A29] focus:outline-none"
+            />
+          </div>
+          <button
+            onClick={() => {
+              if (!newEmail || !/.+@.+\..+/.test(newEmail)) return;
+              onChangeEmail(newEmail);
+              setNewEmail("");
+            }}
+            disabled={!newEmail}
+            className="w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Alterar e-mail
+          </button>
+        </div>
       </SectionWithIcon>
 
       <button
