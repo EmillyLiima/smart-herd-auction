@@ -1072,9 +1072,10 @@ function DetailScreen({
   onViewShipment: (id: number) => void;
   currentUserId: number;
 }) {
-  const [bid, setBid] = useState(animal.price + 100);
+  const [bid, setBid] = useState<number | "">(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
   const [confirmedAmount, setConfirmedAmount] = useState(0);
+  const [bidError, setBidError] = useState<string>("");
 
   const animalBids = useMemo(
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
@@ -1092,11 +1093,14 @@ function DetailScreen({
   const auctionEnded = animal.status === "vendido" || timeFinished;
   // Winner is determined by the highest bid in the global bid list (survives navigation).
   const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
+  const userHasAnyBid = animalBids.some((b) => b.userId === currentUserId);
   const userHighestBid = useMemo(
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
     [animalBids, currentUserId],
   );
-  
+  const currentTop = winningBid?.value ?? animal.price;
+  const minNextBid = currentTop + 100;
+
   const canPay = auctionEnded && userIsWinner;
   const winnerBidId = winningBid?.id ?? bidId;
   const displayAmount = winningBid?.value ?? confirmedAmount;
@@ -1105,10 +1109,28 @@ function DetailScreen({
   const [paying, setPaying] = useState(false);
 
   const place = () => {
-    if (bid <= animal.price) return;
-    const id = onBid(bid);
+    setBidError("");
+    if (bid === "" || bid === null || Number.isNaN(Number(bid))) {
+      setBidError("Informe um valor para o lance.");
+      return;
+    }
+    const value = Number(bid);
+    if (value <= 0) {
+      setBidError("O valor do lance deve ser maior que zero.");
+      return;
+    }
+    if (value === currentTop) {
+      setBidError("Seu lance não pode ser igual ao lance atual.");
+      return;
+    }
+    if (value <= currentTop) {
+      setBidError(`Seu lance deve ser maior que ${fmt(currentTop)}.`);
+      return;
+    }
+    const id = onBid(value);
     setBidId(id);
-    setConfirmedAmount(bid);
+    setConfirmedAmount(value);
+    setBid(value + 100);
   };
 
   const generatePix = () => {
