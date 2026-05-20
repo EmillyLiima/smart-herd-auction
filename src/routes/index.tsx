@@ -1043,6 +1043,7 @@ function DetailScreen({
   onEndAuction,
   paidShipmentId,
   onViewShipment,
+  currentUserId,
 }: {
   animal: Animal;
   bids: Bid[];
@@ -1051,6 +1052,7 @@ function DetailScreen({
   onEndAuction: () => void;
   paidShipmentId: number | null;
   onViewShipment: (id: number) => void;
+  currentUserId: number;
 }) {
   const [bid, setBid] = useState(animal.price + 100);
   const [bidId, setBidId] = useState<number | null>(null);
