@@ -19,7 +19,7 @@ type View =
   | { name: "editCard"; cardId: number }
   | { name: "changePassword" }
   | { name: "purchaseHistory" }
-  | { name: "addressForm"; pendingBidId?: number }
+  | { name: "addressForm"; pendingBidId?: number; returnTo?: "detail" | "purchaseHistory" }
   | { name: "shipment"; shipmentId: number };
 
 // Canonical statuses: "cadastrado" | "em_leilao" | "vendido".
@@ -441,7 +441,7 @@ function Index() {
               }}
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
-                  setView({ name: "addressForm", pendingBidId: bidId });
+                  setView({ name: "addressForm", pendingBidId: bidId, returnTo: "detail" });
                   showToast("Cadastre seu endereço para concluir a entrega.");
                   return;
                 }
@@ -536,7 +536,19 @@ function Index() {
           )}
 
           {view.name === "purchaseHistory" && (
-            <PurchaseHistoryScreen bids={bids} animals={animals} />
+            <PurchaseHistoryScreen
+              bids={bids}
+              animals={animals}
+              currentUserId={user?.id ?? 0}
+              onPay={(bidId: number) => {
+                if (!hasAddress(user)) {
+                  setView({ name: "addressForm", pendingBidId: bidId, returnTo: "purchaseHistory" });
+                  showToast("Cadastre seu endereço para concluir a entrega.");
+                  return;
+                }
+                completePayment(bidId, user!.address);
+              }}
+            />
           )}
 
           {view.name === "addressForm" && user && (
@@ -548,9 +560,14 @@ function Index() {
                 setUser(nextUser);
                 showToast("Endereço salvo!");
                 const pending = view.name === "addressForm" ? view.pendingBidId : undefined;
-                if (pending != null) {
+                  if (pending != null) {
+                    const returnTo = view.name === "addressForm" ? view.returnTo : undefined;
                   completePayment(pending, addr);
-                  setView({ name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 });
+                    setView(
+                      returnTo === "purchaseHistory"
+                        ? { name: "purchaseHistory" }
+                        : { name: "detail", animalId: bids.find((b) => b.id === pending)?.animalId ?? 0 },
+                    );
                 } else {
                   setView({ name: "tab", tab: "profile" });
                 }
@@ -609,7 +626,7 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "addCard") return "Adicionar cartão";
   if (view.name === "editCard") return "Editar cartão";
   if (view.name === "changePassword") return "Alterar senha";
-  if (view.name === "purchaseHistory") return "Histórico de compras";
+  if (view.name === "purchaseHistory") return "Meus arremates";
   if (view.name === "addressForm") return "Cadastrar endereço";
   if (view.name === "shipment") return "Envio";
   return "agrobov";
@@ -1063,11 +1080,17 @@ function DetailScreen({
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
     [bids, animal.id],
   );
+  const winningBid = useMemo(
+    () =>
+      bids
+        .filter((b) => b.animalId === animal.id)
+        .sort((a, b) => b.value - a.value || b.createdAt - a.createdAt)[0] ?? null,
+    [bids, animal.id],
+  );
   const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
   const { finished: timeFinished } = useCountdown(auctionEnd);
   const auctionEnded = animal.status === "vendido" || timeFinished;
-  // Winner is determined by the global bid list (survives navigation/refresh).
-  const winningBid = animalBids[0] ?? null;
+  // Winner is determined by the highest bid in the global bid list (survives navigation).
   const userIsWinner = !!winningBid && winningBid.userId === currentUserId;
   const userHighestBid = useMemo(
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
@@ -1887,7 +1910,13 @@ function ProfileScreen({
     reader.readAsDataURL(file);
   };
 
-  const purchases = bids.filter((b) => b.paid).length;
+  const purchases = animals.filter((a) => {
+    if (a.status !== "vendido") return false;
+    const winner = bids
+      .filter((b) => b.animalId === a.id)
+      .sort((x, y) => y.value - x.value || y.createdAt - x.createdAt)[0];
+    return winner?.userId === user.id;
+  }).length;
   const myAnimalsCount = animals.filter((a) => a.seller === user.fullName).length;
 
   return (
@@ -1935,7 +1964,7 @@ function ProfileScreen({
       <div className="grid grid-cols-3 gap-2">
         <QuickAction icon={<IconGavel />} label="Meus lances" badge={bids.length} onClick={() => onGoTab("bids")} />
         <QuickAction icon={<IconCow />} label="Meus animais" badge={myAnimalsCount} onClick={() => onGoTab("myanimals")} />
-        <QuickAction icon={<IconHistory />} label="Compras" badge={purchases} onClick={onPurchaseHistory} />
+        <QuickAction icon={<IconHistory />} label="Meus arremates" badge={purchases} onClick={onPurchaseHistory} />
       </div>
 
       {/* Personal info */}
@@ -2238,38 +2267,85 @@ function ChangePasswordScreen({ onSave }: { onSave: () => void }) {
   );
 }
 
-function PurchaseHistoryScreen({ bids, animals }: { bids: Bid[]; animals: Animal[] }) {
-  const paid = bids.filter((b) => b.paid);
-  if (paid.length === 0) {
-    return <EmptyState icon={<IconHistory />} title="Nenhuma compra ainda" subtitle="Animais arrematados e pagos aparecerão aqui." />;
+function PurchaseHistoryScreen({
+  bids,
+  animals,
+  currentUserId,
+  onPay,
+}: {
+  bids: Bid[];
+  animals: Animal[];
+  currentUserId: number;
+  onPay: (bidId: number) => void;
+}) {
+  const [pixBidId, setPixBidId] = useState<number | null>(null);
+  const wonAnimals = animals
+    .filter((a) => a.status === "vendido")
+    .map((a) => {
+      const winningBid = bids
+        .filter((b) => b.animalId === a.id)
+        .sort((x, y) => y.value - x.value || y.createdAt - x.createdAt)[0];
+      return winningBid?.userId === currentUserId ? { animal: a, bid: winningBid } : null;
+    })
+    .filter((x): x is { animal: Animal; bid: Bid } => x !== null);
+
+  if (wonAnimals.length === 0) {
+    return <EmptyState icon={<IconHistory />} title="Nenhum arremate ainda" subtitle="Animais vendidos em que você venceu aparecerão aqui." />;
   }
-  const total = paid.reduce((s, b) => s + b.amount, 0);
+  const total = wonAnimals.reduce((s, item) => s + item.bid.value, 0);
   return (
     <div className="p-4 space-y-3">
       <div className="rounded-xl border border-stone-200 bg-white p-4 flex items-center justify-between">
         <div>
-          <div className="text-xs uppercase text-stone-500">Total investido</div>
+          <div className="text-xs uppercase text-stone-500">Total arrematado</div>
           <div className="text-xl font-bold" style={{ color: PRIMARY }}>{fmt(total)}</div>
         </div>
         <div className="text-right">
-          <div className="text-xs uppercase text-stone-500">Compras</div>
-          <div className="text-xl font-bold text-stone-800">{paid.length}</div>
+          <div className="text-xs uppercase text-stone-500">Arremates</div>
+          <div className="text-xl font-bold text-stone-800">{wonAnimals.length}</div>
         </div>
       </div>
-      {paid.map((b) => {
-        const a = animals.find((x) => x.id === b.animalId);
-        if (!a) return null;
+      {wonAnimals.map(({ animal: a, bid: b }) => {
+        const pixOpen = pixBidId === b.id;
         return (
-          <div key={b.id} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-            <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-stone-800 truncate">{a.name}</div>
-              <div className="text-xs text-stone-500 truncate">{a.breed} · {a.location}</div>
-              <div className="text-sm font-bold mt-0.5" style={{ color: PRIMARY }}>{fmt(b.amount)}</div>
+          <div key={b.id} className="rounded-xl border border-stone-200 bg-white p-3 space-y-3">
+            <div className="flex items-center gap-3">
+              <img src={a.image} alt={a.name} className="h-16 w-16 rounded-lg object-cover" />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-stone-800 truncate">{a.name}</div>
+                <div className="text-xs text-stone-500 truncate">Valor final · {fmt(b.value)}</div>
+                <div className="text-xs font-semibold uppercase mt-0.5" style={{ color: PRIMARY }}>vendido</div>
+              </div>
             </div>
-            <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase text-white" style={{ backgroundColor: PRIMARY }}>
-              pago
-            </span>
+            {b.paid ? (
+              <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">
+                Pagamento confirmado
+              </div>
+            ) : !pixOpen ? (
+              <button
+                onClick={() => setPixBidId(b.id)}
+                className="w-full rounded-lg py-3 font-semibold text-white"
+                style={{ backgroundColor: PRIMARY }}
+              >
+                Gerar Pix
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
+                  <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
+                  <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
+                    00020126{String(b.id).slice(-8)}5204000053039865802BR5910AGROBOV6009SAOPAULO{Math.floor(b.value)}
+                  </div>
+                </div>
+                <button
+                  onClick={() => onPay(b.id)}
+                  className="w-full rounded-lg py-3 font-semibold text-white"
+                  style={{ backgroundColor: PRIMARY }}
+                >
+                  Confirmar pagamento
+                </button>
+              </div>
+            )}
           </div>
         );
       })}
