@@ -1848,33 +1848,28 @@ function AddAnimalScreen({
 // ---------- Profile ----------
 function ProfileScreen({
   user,
-  cards,
   bids,
   animals,
   onEdit,
-  onAddCard,
-  onEditCard,
-  onRemoveCard,
   onGoTab,
   onPurchaseHistory,
   onChangePassword,
+  onChangeEmail,
   onAvatarChange,
   onLogout,
 }: {
   user: User;
-  cards: Card[];
   bids: Bid[];
   animals: Animal[];
   onEdit: () => void;
-  onAddCard: () => void;
-  onEditCard: (id: number) => void;
-  onRemoveCard: (id: number) => void;
   onGoTab: (t: Tab) => void;
   onPurchaseHistory: () => void;
   onChangePassword: () => void;
+  onChangeEmail: (newEmail: string) => void;
   onAvatarChange: (url: string) => void;
   onLogout: () => void;
 }) {
+  const [newEmail, setNewEmail] = useState("");
   const onAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
