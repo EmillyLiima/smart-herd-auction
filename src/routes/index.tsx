@@ -1033,6 +1033,7 @@ function DetailScreen({
   bids,
   onBid,
   onPaid,
+  onEndAuction,
   paidShipmentId,
   onViewShipment,
 }: {
@@ -1040,6 +1041,7 @@ function DetailScreen({
   bids: Bid[];
   onBid: (amount: number) => number;
   onPaid: (bidId: number) => void;
+  onEndAuction: () => void;
   paidShipmentId: number | null;
   onViewShipment: (id: number) => void;
 }) {
@@ -1051,6 +1053,13 @@ function DetailScreen({
     () => bids.filter((b) => b.animalId === animal.id).sort((a, b) => b.createdAt - a.createdAt),
     [bids, animal.id],
   );
+  const auctionEnd = useMemo(() => getAuctionEnd(animal), [animal]);
+  const { finished: timeFinished } = useCountdown(auctionEnd);
+  const auctionEnded = animal.status === "vendido" || timeFinished;
+  // User won if their placed bid is the latest (highest) one for the animal.
+  const userIsWinner = bidId !== null && animalBids[0]?.id === bidId;
+  const canPay = auctionEnded && userIsWinner;
+
   const [pixCode, setPixCode] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
 
