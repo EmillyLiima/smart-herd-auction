@@ -540,7 +540,7 @@ function Index() {
               bids={bids}
               animals={animals}
               currentUserId={user?.id ?? 0}
-              onPay={(bidId) => {
+              onPay={(bidId: number) => {
                 if (!hasAddress(user)) {
                   setView({ name: "addressForm", pendingBidId: bidId, returnTo: "purchaseHistory" });
                   showToast("Cadastre seu endereço para concluir a entrega.");
@@ -626,7 +626,7 @@ function titleFor(view: View, animals: Animal[]): string {
   if (view.name === "addCard") return "Adicionar cartão";
   if (view.name === "editCard") return "Editar cartão";
   if (view.name === "changePassword") return "Alterar senha";
-  if (view.name === "purchaseHistory") return "Histórico de compras";
+  if (view.name === "purchaseHistory") return "Meus arremates";
   if (view.name === "addressForm") return "Cadastrar endereço";
   if (view.name === "shipment") return "Envio";
   return "agrobov";
