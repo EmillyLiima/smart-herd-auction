@@ -1096,7 +1096,7 @@ function DetailScreen({
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
     [animalBids, currentUserId],
   );
-  const userHasBid = userHighestBid !== null || bidId !== null;
+  
   const canPay = auctionEnded && userIsWinner;
   const winnerBidId = winningBid?.id ?? bidId;
   const displayAmount = winningBid?.value ?? confirmedAmount;
