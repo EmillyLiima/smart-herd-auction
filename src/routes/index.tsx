@@ -1275,20 +1275,27 @@ function DetailScreen({
         ) : !canPay ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             {auctionEnded ? (
-              <p className="text-sm text-stone-600">Leilão encerrado.</p>
+              <p className="text-sm text-stone-600">Leilão encerrado. Novos lances não são aceitos.</p>
             ) : (
               <>
                 <label className="text-sm font-medium text-stone-700">
-                  Seu lance (mínimo {fmt(animal.price + 100)})
+                  Seu lance (mínimo {fmt(minNextBid)})
                 </label>
                 <input
                   type="number"
                   value={bid}
-                  min={animal.price + 100}
+                  min={minNextBid}
                   step={100}
-                  onChange={(e) => setBid(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setBid(v === "" ? "" : Number(v));
+                    if (bidError) setBidError("");
+                  }}
                   className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-3 text-lg font-semibold focus:border-[#336A29] focus:outline-none"
                 />
+                {bidError && (
+                  <p className="mt-2 text-xs font-medium text-red-600">{bidError}</p>
+                )}
                 <button
                   onClick={place}
                   className="mt-3 w-full rounded-lg py-3 font-semibold text-white"
