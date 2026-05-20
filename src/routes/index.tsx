@@ -1096,7 +1096,7 @@ function DetailScreen({
     () => animalBids.find((b) => b.userId === currentUserId) ?? null,
     [animalBids, currentUserId],
   );
-  const userHasBid = userHighestBid !== null || bidId !== null;
+  
   const canPay = auctionEnded && userIsWinner;
   const winnerBidId = winningBid?.id ?? bidId;
   const displayAmount = winningBid?.value ?? confirmedAmount;
@@ -1217,7 +1217,7 @@ function DetailScreen({
               Ver envio
             </button>
           </div>
-        ) : !userHasBid && !canPay ? (
+        ) : !canPay ? (
           <div className="rounded-lg border border-stone-200 p-4 bg-stone-50">
             {auctionEnded ? (
               <p className="text-sm text-stone-600">Leilão encerrado.</p>
