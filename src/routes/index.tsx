@@ -1904,7 +1904,13 @@ function ProfileScreen({
     reader.readAsDataURL(file);
   };
 
-  const purchases = bids.filter((b) => b.paid).length;
+  const purchases = animals.filter((a) => {
+    if (a.status !== "vendido") return false;
+    const winner = bids
+      .filter((b) => b.animalId === a.id)
+      .sort((x, y) => y.value - x.value || y.createdAt - x.createdAt)[0];
+    return winner?.userId === user.id;
+  }).length;
   const myAnimalsCount = animals.filter((a) => a.seller === user.fullName).length;
 
   return (
@@ -1952,7 +1958,7 @@ function ProfileScreen({
       <div className="grid grid-cols-3 gap-2">
         <QuickAction icon={<IconGavel />} label="Meus lances" badge={bids.length} onClick={() => onGoTab("bids")} />
         <QuickAction icon={<IconCow />} label="Meus animais" badge={myAnimalsCount} onClick={() => onGoTab("myanimals")} />
-        <QuickAction icon={<IconHistory />} label="Compras" badge={purchases} onClick={onPurchaseHistory} />
+        <QuickAction icon={<IconHistory />} label="Meus arremates" badge={purchases} onClick={onPurchaseHistory} />
       </div>
 
       {/* Personal info */}
