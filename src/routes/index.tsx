@@ -1254,7 +1254,7 @@ function DetailScreen({
                 <div className="rounded-xl border border-stone-200 p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-stone-600">Valor final</span>
-                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(confirmedAmount)}</span>
+                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(displayAmount)}</span>
                   </div>
                   <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
                 </div>
