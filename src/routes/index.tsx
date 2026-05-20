@@ -1197,6 +1197,11 @@ function DetailScreen({
             </div>
           )
         )}
+
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Peso" value={`${animal.weight} kg`} />
+          <Stat label="Idade" value={`${animal.age} anos`} />
+          <Stat label="Lance atual" value={fmt(currentTop)} />
         </div>
 
         <Section title="Vendedor">
