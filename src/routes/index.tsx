@@ -431,6 +431,16 @@ function Index() {
                 showToast("Lance registrado com sucesso!");
                 return newBid.id;
               }}
+              onEndAuction={() => {
+                setAnimals((all) =>
+                  all.map((a) =>
+                    a.id === view.animalId
+                      ? { ...a, status: "vendido", auctionEndsAt: Date.now() }
+                      : a,
+                  ),
+                );
+                showToast("Leilão encerrado. Pagamento liberado.");
+              }}
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
                   setView({ name: "addressForm", pendingBidId: bidId });
