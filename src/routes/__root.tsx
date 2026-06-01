@@ -72,14 +72,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Agrobov" },
+      { name: "description", content: "Mobile app for cattle auctions, enabling users to browse, bid, and pay for livestock." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Agrobov" },
+      { property: "og:description", content: "Mobile app for cattle auctions, enabling users to browse, bid, and pay for livestock." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "Agrobov" },
+      { name: "twitter:description", content: "Mobile app for cattle auctions, enabling users to browse, bid, and pay for livestock." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2a4aa813-b735-417e-891f-caacf8a24466/id-preview-2709d240--670bbc8b-ec0b-4511-a8ea-250f9d13b731.lovable.app-1779239864996.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2a4aa813-b735-417e-891f-caacf8a24466/id-preview-2709d240--670bbc8b-ec0b-4511-a8ea-250f9d13b731.lovable.app-1779239864996.png" },
     ],
     links: [
       {
