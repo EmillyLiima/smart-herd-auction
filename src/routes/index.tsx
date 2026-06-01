@@ -544,6 +544,9 @@ function Index() {
             <ProducerSignupScreen
               user={user}
               onSave={(data) => {
+                if (userUuid) {
+                  atualizarPerfil(userUuid, { tipo_usuario: "Produtor", cpf_cnpj: data.cnpj }).catch(console.error);
+                }
                 setUser({
                   ...user,
                   isProducer: true,
@@ -563,12 +566,16 @@ function Index() {
             <EditProfileScreen
               user={user}
               onSave={(u) => {
+                if (userUuid) {
+                  atualizarPerfil(userUuid, { nome: u.fullName, telefone: u.phone, cpf_cnpj: u.cpf }).catch(console.error);
+                }
                 setUser(u);
                 showToast("Perfil atualizado!");
                 setView({ name: "tab", tab: "profile" });
               }}
             />
           )}
+
 
           {view.name === "addCard" && (
             <AddCardScreen
