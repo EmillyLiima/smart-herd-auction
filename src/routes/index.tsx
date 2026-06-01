@@ -1,6 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import logo from "@/assets/agrobov-logo.png";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  loadAll,
+  numIdFor,
+  uuidFor,
+  mapBid,
+  mapAuction,
+  mapAnimal,
+  criarAnimalComLeilao,
+  listarLeilaoExistente,
+  darLance,
+  finalizarLeilao,
+  atualizarPerfil,
+  type LanceRow,
+  type LeilaoRow,
+  type AnimalRow,
+  type PerfilRow,
+} from "@/lib/data";
 
 export const Route = createFileRoute("/")({
   component: Index,
