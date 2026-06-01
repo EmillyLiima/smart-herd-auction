@@ -512,12 +512,24 @@ function Index() {
               <AddAnimalScreen
                 user={user}
                 onSave={(a) => {
-                  setAnimals((all) => [
-                    { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
-                    ...all,
-                  ]);
-                  showToast("Animal cadastrado em Meus animais!");
-                  setView({ name: "tab", tab: "myanimals" });
+                  if (!userUuid) {
+                    showToast("Faça login.");
+                    return;
+                  }
+                  criarAnimalComLeilao({
+                    produtorId: userUuid,
+                    identificacao: a.name,
+                    raca: a.breed,
+                    idade: a.age,
+                    peso: a.weight,
+                    lance_minimo: a.price,
+                    fotos: a.image ? [a.image] : [],
+                  })
+                    .then(() => {
+                      showToast("Animal cadastrado em Meus animais!");
+                      setView({ name: "tab", tab: "myanimals" });
+                    })
+                    .catch((e) => showToast(e.message || "Erro ao cadastrar"));
                 }}
               />
             ) : (
@@ -526,6 +538,7 @@ function Index() {
               />
             )
           )}
+
 
           {view.name === "producerSignup" && user && (
             <ProducerSignupScreen
