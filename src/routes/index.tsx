@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import logo from "@/assets/agrobov-logo.png";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  loadAll,
+  numIdFor,
+  criarAnimalComLeilao,
+  listarLeilaoExistente,
+  darLance,
+  finalizarLeilao,
+  atualizarPerfil,
+} from "@/lib/data";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -127,98 +137,8 @@ type Card = {
 };
 
 // ---------- Data ----------
-const SEED_ANIMALS: Animal[] = ([
-  {
-    id: 1,
-    name: "Touro Nelore",
-    breed: "Nelore",
-    age: 4,
-    weight: 720,
-    price: 8500,
-    image: "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
-    location: "Ribeirão Preto, SP",
-    seller: "Carlos Mendes",
-    farm: "Fazenda Boa Vista",
-    description: "Reprodutor puro de origem, excelente padrão racial.",
-    health: {
-      vaccines: ["Aftosa", "Brucelose", "Raiva"],
-      medications: ["Vermífugo (jan/26)"],
-      notes: "Animal saudável, sem histórico de doenças.",
-    },
-  },
-  {
-    id: 2,
-    name: "Vaca Gir",
-    breed: "Gir",
-    age: 5,
-    weight: 540,
-    price: 6200,
-    image: "https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=800&q=80",
-    location: "Uberaba, MG",
-    seller: "Ana Souza",
-    farm: "Fazenda Bela Vista",
-    description: "Boa produtora de leite, dócil e adaptada.",
-    health: {
-      vaccines: ["Aftosa", "Brucelose"],
-      medications: ["Antiparasitário"],
-      notes: "Produção média de 22L/dia.",
-    },
-  },
-  {
-    id: 3,
-    name: "Bezerro Angus",
-    breed: "Angus",
-    age: 1,
-    weight: 280,
-    price: 4100,
-    image: "https://images.unsplash.com/photo-1605191240745-99cef9817be8?w=800&q=80",
-    location: "Bagé, RS",
-    seller: "João Pereira",
-    farm: "Estância Pampas",
-    description: "Bezerro de excelente genética para corte.",
-    health: {
-      vaccines: ["Aftosa", "Clostridioses"],
-      medications: [],
-      notes: "Recém desmamado.",
-    },
-  },
-  {
-    id: 4,
-    name: "Touro Brahman",
-    breed: "Brahman",
-    age: 5,
-    weight: 810,
-    price: 9800,
-    image: "https://images.unsplash.com/photo-1583952077630-66deba554c1d?w=800&q=80",
-    location: "Goiânia, GO",
-    seller: "Roberto Lima",
-    farm: "Fazenda Cerrado",
-    description: "Touro rústico, ótimo para cruzamento industrial.",
-    health: {
-      vaccines: ["Aftosa", "Brucelose", "IBR/BVD"],
-      medications: ["Vitamina ADE"],
-      notes: "Em ótima condição corporal.",
-    },
-  },
-  {
-    id: 5,
-    name: "Vaca Hereford",
-    breed: "Hereford",
-    age: 4,
-    weight: 600,
-    price: 7300,
-    image: "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?w=800&q=80",
-    location: "Castro, PR",
-    seller: "Marcos Silva",
-    farm: "Sítio Leite Puro",
-    description: "Alta produção leiteira, segunda cria.",
-    health: {
-      vaccines: ["Aftosa", "Brucelose", "Raiva"],
-      medications: ["Mineralização"],
-      notes: "Produção 30L/dia.",
-    },
-  },
-] as Omit<Animal, "status">[]).map((a) => ({ ...a, status: "em_leilao" as const }));
+// Animals/auctions/bids are loaded from the database in Index().
+
 
 
 const fmt = (n: number) =>
@@ -233,13 +153,90 @@ const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","P
 function Index() {
   const [view, setView] = useState<View>({ name: "auth" });
   const [user, setUser] = useState<User | null>(null);
-  const [animals, setAnimals] = useState<Animal[]>(SEED_ANIMALS);
+  const [userUuid, setUserUuid] = useState<string | null>(null);
+  const [animals, setAnimals] = useState<Animal[]>([]);
   const [bids, setBids] = useState<Bid[]>([]);
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
+  const [paidBidIds, setPaidBidIds] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState<string>("");
+  const leilaoToAnimalRef = useRef<Map<string, string>>(new Map());
+
+  // ---- Load + Realtime ----
+  const refresh = React.useCallback(async () => {
+    try {
+      const { animalsUI, auctionsUI, bidsUI, leilaoIdToAnimalUuid } = await loadAll();
+      leilaoToAnimalRef.current = leilaoIdToAnimalUuid;
+      setAnimals((prev) =>
+        animalsUI.map((a) => {
+          const paidWinner = prev.find((p) => p.id === a.id);
+          return paidWinner ? { ...a, status: paidWinner.status === "vendido" ? "vendido" : a.status } : a;
+        }),
+      );
+      setAuctions(auctionsUI);
+      setBids(bidsUI.map((b) => ({ ...b, paid: paidBidIds.has(b.id) })));
+    } catch (err) {
+      console.error("loadAll error", err);
+    }
+  }, [paidBidIds]);
+
+  // Auth session
+  useEffect(() => {
+    const hydrate = async (session: any) => {
+      if (!session?.user) {
+        setUser(null);
+        setUserUuid(null);
+        return;
+      }
+      setUserUuid(session.user.id);
+      const { data: perfil } = await supabase
+        .from("perfis")
+        .select("*")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      const meta = session.user.user_metadata || {};
+      const nome = perfil?.nome || meta.name || meta.nome || session.user.email?.split("@")[0] || "Usuário";
+      const u: User = {
+        id: numIdFor(session.user.id),
+        fullName: nome,
+        email: session.user.email || "",
+        phone: perfil?.telefone || meta.phone || "",
+        cpf: perfil?.cpf_cnpj || "",
+        cpfOrCnpj: perfil?.cpf_cnpj || "",
+        createdAt: new Date(session.user.created_at).getTime(),
+        city: "",
+        state: "",
+        avatar: "",
+        address: { street: "", number: "", neighborhood: "", city: "", state: "", zip: "" },
+        isProducer: perfil?.tipo_usuario === "Produtor",
+      };
+      setUser(u);
+      setView((v) => (v.name === "auth" ? { name: "tab", tab: "home" } : v));
+    };
+
+    supabase.auth.getSession().then(({ data }) => hydrate(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      hydrate(session);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // Initial + realtime
+  useEffect(() => {
+    refresh();
+    const ch = supabase
+      .channel("agrobov-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "lances" }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "leiloes" }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "animais" }, () => refresh())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [refresh]);
+
 
   const showToast = (m: string) => {
     setToast(m);
@@ -255,6 +252,7 @@ function Index() {
 
   const completePayment = (bidId: number, addr: Address): number | null => {
     const paidBid = bids.find((x) => x.id === bidId);
+    setPaidBidIds((s) => new Set(s).add(bidId));
     setBids((b) =>
       b.map((x) =>
         x.id === bidId ? { ...x, paid: true, status: "arrematado" } : x,
@@ -264,18 +262,8 @@ function Index() {
       showToast("Pagamento confirmado!");
       return null;
     }
-    setAnimals((all) =>
-      all.map((a) =>
-        a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
-      ),
-    );
-    if (paidBid.auctionId) {
-      setAuctions((all) =>
-        all.map((au) =>
-          au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
-        ),
-      );
-    }
+    // Mark animal as sold in DB (realtime will refresh)
+    finalizarLeilao(paidBid.animalId, paidBid.auctionId).catch((e) => console.error(e));
     const shipmentId = Date.now();
     const shipment: Shipment = {
       id: shipmentId,
@@ -294,6 +282,7 @@ function Index() {
   };
 
 
+
   return (
     <div className="min-h-screen bg-stone-100">
 
@@ -309,12 +298,13 @@ function Index() {
         <main className="flex-1 pb-20">
           {view.name === "auth" && (
             <AuthScreen
-              onAuth={(u) => {
-                setUser(u);
+              onAuth={() => {
+                // session listener will push state; just navigate
                 setView({ name: "tab", tab: "home" });
               }}
             />
           )}
+
 
           {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
@@ -343,36 +333,11 @@ function Index() {
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
               onList={(id, durationDays, startingPrice) => {
-                const auctionId = Date.now();
-                const startDate = Date.now();
-                const endDate = startDate + durationDays * 24 * 60 * 60 * 1000;
-                setAuctions((all) => [
-                  ...all,
-                  {
-                    id: auctionId,
-                    animalId: id,
-                    startDate,
-                    endDate,
-                    startingPrice,
-                    status: "ativo",
-                  },
-                ]);
-                setAnimals((all) =>
-                  all.map((a) =>
-                    a.id === id
-                      ? {
-                          ...a,
-                          status: "em_leilao",
-                          price: startingPrice,
-                          auctionId,
-                          auctionDurationDays: durationDays,
-                          auctionEndsAt: endDate,
-                        }
-                      : a,
-                  ),
-                );
-                showToast("Animal colocado em leilão!");
+                listarLeilaoExistente(id, durationDays, startingPrice)
+                  .then(() => showToast("Animal colocado em leilão!"))
+                  .catch((e) => showToast(e.message || "Erro ao listar"));
               }}
+
             />
           )}
 
@@ -390,10 +355,13 @@ function Index() {
                 showToast("E-mail atualizado.");
               }}
               onAvatarChange={(url) => setUser({ ...user, avatar: url })}
-              onLogout={() => {
+              onLogout={async () => {
+                await supabase.auth.signOut();
                 setUser(null);
+                setUserUuid(null);
                 setView({ name: "auth" });
               }}
+
             />
           )}
 
@@ -408,37 +376,28 @@ function Index() {
                 setView({ name: "shipment", shipmentId: id });
               }}
               onBid={(amount) => {
+                if (!userUuid) {
+                  showToast("Faça login para dar lance.");
+                  return -1;
+                }
                 const animal = animals.find((a) => a.id === view.animalId);
-                const newBid: Bid = {
-                  id: Date.now(),
-                  userId: user?.id ?? 0,
-                  animalId: view.animalId,
-                  auctionId: animal?.auctionId,
-                  value: amount,
-                  amount,
-                  createdAt: Date.now(),
-                  status: "em leilão",
-                  paid: false,
-                };
-                setBids((b) => [newBid, ...b]);
-                setAnimals((all) =>
-                  all.map((a) =>
-                    a.id === view.animalId ? { ...a, price: amount } : a,
-                  ),
-                );
-                showToast("Lance registrado com sucesso!");
-                return newBid.id;
+                if (!animal?.auctionId) {
+                  showToast("Esse animal não está em leilão.");
+                  return -1;
+                }
+                darLance(animal.auctionId, userUuid, amount)
+                  .then(() => showToast("Lance registrado com sucesso!"))
+                  .catch((e) => showToast(e.message || "Erro ao dar lance"));
+                return Date.now();
               }}
               onEndAuction={() => {
-                setAnimals((all) =>
-                  all.map((a) =>
-                    a.id === view.animalId
-                      ? { ...a, status: "vendido", auctionEndsAt: Date.now() }
-                      : a,
-                  ),
-                );
-                showToast("Leilão encerrado. Pagamento liberado.");
+                const animal = animals.find((a) => a.id === view.animalId);
+                if (!animal) return;
+                finalizarLeilao(animal.id, animal.auctionId)
+                  .then(() => showToast("Leilão encerrado. Pagamento liberado."))
+                  .catch((e) => showToast(e.message || "Erro"));
               }}
+
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
                   setView({ name: "addressForm", pendingBidId: bidId, returnTo: "detail" });
@@ -455,12 +414,24 @@ function Index() {
               <AddAnimalScreen
                 user={user}
                 onSave={(a) => {
-                  setAnimals((all) => [
-                    { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
-                    ...all,
-                  ]);
-                  showToast("Animal cadastrado em Meus animais!");
-                  setView({ name: "tab", tab: "myanimals" });
+                  if (!userUuid) {
+                    showToast("Faça login.");
+                    return;
+                  }
+                  criarAnimalComLeilao({
+                    produtorId: userUuid,
+                    identificacao: a.name,
+                    raca: a.breed,
+                    idade: a.age,
+                    peso: a.weight,
+                    lance_minimo: a.price,
+                    fotos: a.image ? [a.image] : [],
+                  })
+                    .then(() => {
+                      showToast("Animal cadastrado em Meus animais!");
+                      setView({ name: "tab", tab: "myanimals" });
+                    })
+                    .catch((e) => showToast(e.message || "Erro ao cadastrar"));
                 }}
               />
             ) : (
@@ -470,10 +441,14 @@ function Index() {
             )
           )}
 
+
           {view.name === "producerSignup" && user && (
             <ProducerSignupScreen
               user={user}
               onSave={(data) => {
+                if (userUuid) {
+                  atualizarPerfil(userUuid, { tipo_usuario: "Produtor", cpf_cnpj: data.cnpj }).catch(console.error);
+                }
                 setUser({
                   ...user,
                   isProducer: true,
@@ -493,12 +468,16 @@ function Index() {
             <EditProfileScreen
               user={user}
               onSave={(u) => {
+                if (userUuid) {
+                  atualizarPerfil(userUuid, { nome: u.fullName, telefone: u.phone, cpf_cnpj: u.cpf }).catch(console.error);
+                }
                 setUser(u);
                 showToast("Perfil atualizado!");
                 setView({ name: "tab", tab: "profile" });
               }}
             />
           )}
+
 
           {view.name === "addCard" && (
             <AddCardScreen
@@ -702,8 +681,10 @@ function BottomNav({
 }
 
 // ---------- Auth ----------
-function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
+function AuthScreen({ onAuth }: { onAuth: (u?: User) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -717,31 +698,42 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.email || !form.password) return;
-    const cpf = form.cpf || "000.000.000-00";
-    onAuth({
-      id: Date.now(),
-      fullName: form.fullName || form.email.split("@")[0],
-      email: form.email,
-      phone: form.phone || "(00) 00000-0000",
-      cpf,
-      cpfOrCnpj: cpf,
-      createdAt: Date.now(),
-      city: form.city || "—",
-      state: form.state || "—",
-      avatar: "",
-      address: {
-        street: "",
-        number: "",
-        neighborhood: "",
-        city: form.city || "",
-        state: form.state || "",
-        zip: "",
-      },
-    });
+    setError("");
+    setLoading(true);
+    try {
+      if (mode === "register") {
+        const { error } = await supabase.auth.signUp({
+          email: form.email,
+          password: form.password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/`,
+            data: {
+              name: form.fullName || form.email.split("@")[0],
+              nome: form.fullName || form.email.split("@")[0],
+              phone: form.phone,
+            },
+          },
+        });
+        if (error) throw error;
+        onAuth();
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: form.email,
+          password: form.password,
+        });
+        if (error) throw error;
+        onAuth();
+      }
+    } catch (err: any) {
+      setError(err.message || "Erro de autenticação");
+    } finally {
+      setLoading(false);
+    }
   };
+
 
   return (
     <div className="px-6 py-8">
@@ -780,17 +772,21 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
         <Field label="E-mail" type="email" value={form.email} onChange={upd("email")} required />
         <Field label="Senha" type="password" value={form.password} onChange={upd("password")} required />
 
+        {error && <div className="text-xs text-red-600">{error}</div>}
+
         <button
           type="submit"
-          className="w-full rounded-lg py-3 font-semibold text-white shadow mt-2"
+          disabled={loading}
+          className="w-full rounded-lg py-3 font-semibold text-white shadow mt-2 disabled:opacity-60"
           style={{ backgroundColor: PRIMARY }}
         >
-          {mode === "login" ? "Entrar" : "Criar conta"}
+          {loading ? "Aguarde..." : mode === "login" ? "Entrar" : "Criar conta"}
         </button>
       </form>
     </div>
   );
 }
+
 
 // ---------- Home ----------
 const PLACEHOLDER_IMG =
