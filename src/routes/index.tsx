@@ -453,10 +453,13 @@ function Index() {
                 showToast("E-mail atualizado.");
               }}
               onAvatarChange={(url) => setUser({ ...user, avatar: url })}
-              onLogout={() => {
+              onLogout={async () => {
+                await supabase.auth.signOut();
                 setUser(null);
+                setUserUuid(null);
                 setView({ name: "auth" });
               }}
+
             />
           )}
 
