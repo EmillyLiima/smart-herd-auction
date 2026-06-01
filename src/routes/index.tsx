@@ -5,19 +5,11 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   loadAll,
   numIdFor,
-  uuidFor,
-  mapBid,
-  mapAuction,
-  mapAnimal,
   criarAnimalComLeilao,
   listarLeilaoExistente,
   darLance,
   finalizarLeilao,
   atualizarPerfil,
-  type LanceRow,
-  type LeilaoRow,
-  type AnimalRow,
-  type PerfilRow,
 } from "@/lib/data";
 
 export const Route = createFileRoute("/")({
