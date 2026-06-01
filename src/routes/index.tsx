@@ -350,6 +350,7 @@ function Index() {
 
   const completePayment = (bidId: number, addr: Address): number | null => {
     const paidBid = bids.find((x) => x.id === bidId);
+    setPaidBidIds((s) => new Set(s).add(bidId));
     setBids((b) =>
       b.map((x) =>
         x.id === bidId ? { ...x, paid: true, status: "arrematado" } : x,
@@ -359,18 +360,8 @@ function Index() {
       showToast("Pagamento confirmado!");
       return null;
     }
-    setAnimals((all) =>
-      all.map((a) =>
-        a.id === paidBid.animalId ? { ...a, status: "vendido" } : a,
-      ),
-    );
-    if (paidBid.auctionId) {
-      setAuctions((all) =>
-        all.map((au) =>
-          au.id === paidBid.auctionId ? { ...au, status: "finalizado" } : au,
-        ),
-      );
-    }
+    // Mark animal as sold in DB (realtime will refresh)
+    finalizarLeilao(paidBid.animalId, paidBid.auctionId).catch((e) => console.error(e));
     const shipmentId = Date.now();
     const shipment: Shipment = {
       id: shipmentId,
@@ -387,6 +378,7 @@ function Index() {
     showToast("Pagamento confirmado!");
     return shipmentId;
   };
+
 
 
   return (
