@@ -14,7 +14,154 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      animais: {
+        Row: {
+          created_at: string | null
+          fotos: string[] | null
+          id: string
+          idade: number | null
+          identificacao: string
+          lance_minimo: number | null
+          peso: number | null
+          produtor_id: string
+          raca: string | null
+          status: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          fotos?: string[] | null
+          id?: string
+          idade?: number | null
+          identificacao: string
+          lance_minimo?: number | null
+          peso?: number | null
+          produtor_id: string
+          raca?: string | null
+          status?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          fotos?: string[] | null
+          id?: string
+          idade?: number | null
+          identificacao?: string
+          lance_minimo?: number | null
+          peso?: number | null
+          produtor_id?: string
+          raca?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "animais_produtor_id_fkey"
+            columns: ["produtor_id"]
+            isOneToOne: false
+            referencedRelation: "perfis"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lances: {
+        Row: {
+          comprador_id: string
+          created_at: string | null
+          id: string
+          leilao_id: string
+          valor: number
+        }
+        Insert: {
+          comprador_id: string
+          created_at?: string | null
+          id?: string
+          leilao_id: string
+          valor: number
+        }
+        Update: {
+          comprador_id?: string
+          created_at?: string | null
+          id?: string
+          leilao_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lances_comprador_id_fkey"
+            columns: ["comprador_id"]
+            isOneToOne: false
+            referencedRelation: "perfis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lances_leilao_id_fkey"
+            columns: ["leilao_id"]
+            isOneToOne: false
+            referencedRelation: "leiloes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leiloes: {
+        Row: {
+          animal_id: string
+          data_fim: string
+          data_inicio: string
+          id: string
+          status: string | null
+          valor_lance_atual: number | null
+        }
+        Insert: {
+          animal_id: string
+          data_fim: string
+          data_inicio: string
+          id?: string
+          status?: string | null
+          valor_lance_atual?: number | null
+        }
+        Update: {
+          animal_id?: string
+          data_fim?: string
+          data_inicio?: string
+          id?: string
+          status?: string | null
+          valor_lance_atual?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leiloes_animal_id_fkey"
+            columns: ["animal_id"]
+            isOneToOne: false
+            referencedRelation: "animais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      perfis: {
+        Row: {
+          cpf_cnpj: string | null
+          created_at: string | null
+          id: string
+          nome: string
+          telefone: string | null
+          tipo_usuario: string | null
+        }
+        Insert: {
+          cpf_cnpj?: string | null
+          created_at?: string | null
+          id: string
+          nome: string
+          telefone?: string | null
+          tipo_usuario?: string | null
+        }
+        Update: {
+          cpf_cnpj?: string | null
+          created_at?: string | null
+          id?: string
+          nome?: string
+          telefone?: string | null
+          tipo_usuario?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
