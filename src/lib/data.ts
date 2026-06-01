@@ -147,7 +147,7 @@ export function mapBid(b: LanceRow, animalUuid: string): BidUI {
     auctionId: numIdFor(b.leilao_id),
     value: Number(b.valor),
     amount: Number(b.valor),
-    createdAt: new Date(b.created_at).getTime(),
+    createdAt: b.created_at ? new Date(b.created_at).getTime() : Date.now(),
     status: "em leilão",
     paid: false,
   };
