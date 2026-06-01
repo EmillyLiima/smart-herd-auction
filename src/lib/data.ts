@@ -43,7 +43,7 @@ export type LanceRow = {
   leilao_id: string;
   comprador_id: string;
   valor: number | string;
-  created_at: string;
+  created_at: string | null;
 };
 export type PerfilRow = {
   id: string;
