@@ -251,13 +251,90 @@ const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","P
 function Index() {
   const [view, setView] = useState<View>({ name: "auth" });
   const [user, setUser] = useState<User | null>(null);
-  const [animals, setAnimals] = useState<Animal[]>(SEED_ANIMALS);
+  const [userUuid, setUserUuid] = useState<string | null>(null);
+  const [animals, setAnimals] = useState<Animal[]>([]);
   const [bids, setBids] = useState<Bid[]>([]);
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
+  const [paidBidIds, setPaidBidIds] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState<string>("");
+  const leilaoToAnimalRef = useRef<Map<string, string>>(new Map());
+
+  // ---- Load + Realtime ----
+  const refresh = React.useCallback(async () => {
+    try {
+      const { animalsUI, auctionsUI, bidsUI, leilaoIdToAnimalUuid } = await loadAll();
+      leilaoToAnimalRef.current = leilaoIdToAnimalUuid;
+      setAnimals((prev) =>
+        animalsUI.map((a) => {
+          const paidWinner = prev.find((p) => p.id === a.id);
+          return paidWinner ? { ...a, status: paidWinner.status === "vendido" ? "vendido" : a.status } : a;
+        }),
+      );
+      setAuctions(auctionsUI);
+      setBids(bidsUI.map((b) => ({ ...b, paid: paidBidIds.has(b.id) })));
+    } catch (err) {
+      console.error("loadAll error", err);
+    }
+  }, [paidBidIds]);
+
+  // Auth session
+  useEffect(() => {
+    const hydrate = async (session: any) => {
+      if (!session?.user) {
+        setUser(null);
+        setUserUuid(null);
+        return;
+      }
+      setUserUuid(session.user.id);
+      const { data: perfil } = await supabase
+        .from("perfis")
+        .select("*")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      const meta = session.user.user_metadata || {};
+      const nome = perfil?.nome || meta.name || meta.nome || session.user.email?.split("@")[0] || "Usuário";
+      const u: User = {
+        id: numIdFor(session.user.id),
+        fullName: nome,
+        email: session.user.email || "",
+        phone: perfil?.telefone || meta.phone || "",
+        cpf: perfil?.cpf_cnpj || "",
+        cpfOrCnpj: perfil?.cpf_cnpj || "",
+        createdAt: new Date(session.user.created_at).getTime(),
+        city: "",
+        state: "",
+        avatar: "",
+        address: { street: "", number: "", neighborhood: "", city: "", state: "", zip: "" },
+        isProducer: perfil?.tipo_usuario === "Produtor",
+      };
+      setUser(u);
+      setView((v) => (v.name === "auth" ? { name: "tab", tab: "home" } : v));
+    };
+
+    supabase.auth.getSession().then(({ data }) => hydrate(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      hydrate(session);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // Initial + realtime
+  useEffect(() => {
+    refresh();
+    const ch = supabase
+      .channel("agrobov-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "lances" }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "leiloes" }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "animais" }, () => refresh())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [refresh]);
+
 
   const showToast = (m: string) => {
     setToast(m);
