@@ -10,9 +10,7 @@ export type AnimalRow = Database["public"]["Tables"]["animais"]["Row"];
 export type LeilaoRow = Database["public"]["Tables"]["leiloes"]["Row"];
 export type LanceRow = Database["public"]["Tables"]["lances"]["Row"];
 
-// ---------- UUID <-> numeric ID mapping (deterministic hash) ----------
-// The UI was built on numeric IDs. We expose a stable positive int derived
-// from each UUID and keep a reverse map so mutations can look the UUID up.
+// ---------- UUID <-> numeric ID mapping ----------
 const uuidToNum = new Map<string, number>();
 const numToUuid = new Map<number, string>();
 
@@ -22,304 +20,272 @@ function hashUuid(uuid: string): number {
     h ^= uuid.charCodeAt(i);
     h = Math.imul(h, 16777619) >>> 0;
   }
-  return h >>> 0; // positive 32-bit int
+  return h >>> 0;
 }
 
-export function numericId(uuid: string): number {
+export function numIdFor(uuid: string): number {
   const cached = uuidToNum.get(uuid);
   if (cached != null) return cached;
   let n = hashUuid(uuid);
-  while (numToUuid.has(n)) n = (n + 1) >>> 0; // resolve rare collision
+  while (numToUuid.has(n)) n = (n + 1) >>> 0;
   uuidToNum.set(uuid, n);
   numToUuid.set(n, uuid);
   return n;
 }
 
-export function uuidFromNumeric(n: number): string | undefined {
+export function uuidFromNumId(n: number): string | undefined {
   return numToUuid.get(n);
 }
 
-// ---------- Mappers ----------
-export type AnimalMapped = {
+// ---------- UI shapes (mirror the types in routes/index.tsx) ----------
+export type AnimalUI = {
   id: number;
-  uuid: string;
   name: string;
   breed: string;
   age: number;
   weight: number;
-  price: number; // lance_minimo
+  price: number;
   image: string;
-  status: AnimalRow["status"];
-  sellerId: number;
-  sellerUuid: string;
-  fotos: string[];
+  location: string;
+  seller: string;
+  sellerId?: number;
+  farm: string;
+  description: string;
+  health: { vaccines: string[]; medications: string[]; notes: string };
+  status: "cadastrado" | "em_leilao" | "vendido" | "nao_listado" | "finalizado";
+  auctionId?: number;
+  auctionEndsAt?: number;
+  auctionDurationDays?: number;
 };
 
-export function mapAnimal(row: AnimalRow): AnimalMapped {
+export type AuctionUI = {
+  id: number;
+  animalId: number;
+  startDate: number;
+  endDate: number;
+  startingPrice: number;
+  status: "ativo" | "finalizado" | "cancelado";
+};
+
+export type BidUI = {
+  id: number;
+  userId: number;
+  animalId: number;
+  auctionId?: number;
+  value: number;
+  amount: number;
+  createdAt: number;
+  status: "em leilão" | "arrematado" | "perdido";
+  paid: boolean;
+};
+
+// ---------- Mapping helpers ----------
+function mapAnimal(row: AnimalRow, sellerName: string, leilao?: LeilaoRow): AnimalUI {
   const fotos = (row.fotos ?? []) as string[];
+  const lanceMin = Number(row.lance_minimo ?? 0);
+  const status = (row.status as AnimalUI["status"]) ?? "cadastrado";
+  const auctionEndsAt = leilao ? new Date(leilao.data_fim).getTime() : undefined;
+  const auctionDurationDays = leilao
+    ? Math.max(
+        1,
+        Math.round(
+          (new Date(leilao.data_fim).getTime() - new Date(leilao.data_inicio).getTime()) /
+            (1000 * 60 * 60 * 24),
+        ),
+      )
+    : undefined;
   return {
-    id: numericId(row.id),
-    uuid: row.id,
+    id: numIdFor(row.id),
     name: row.identificacao,
     breed: row.raca ?? "",
     age: row.idade ?? 0,
     weight: row.peso ?? 0,
-    price: Number(row.lance_minimo ?? 0),
+    price: leilao ? Number(leilao.valor_lance_atual ?? 0) || lanceMin : lanceMin,
     image: fotos[0] ?? "",
-    status: row.status,
-    sellerId: numericId(row.produtor_id),
-    sellerUuid: row.produtor_id,
-    fotos,
+    location: "",
+    seller: sellerName,
+    sellerId: numIdFor(row.produtor_id),
+    farm: "",
+    description: "",
+    health: { vaccines: [], medications: [], notes: "" },
+    status,
+    auctionId: leilao ? numIdFor(leilao.id) : undefined,
+    auctionEndsAt,
+    auctionDurationDays,
   };
 }
 
-export type LeilaoMapped = {
-  id: number;
-  uuid: string;
-  animalId: number;
-  animalUuid: string;
-  startDate: number;
-  endDate: number;
-  currentBid: number;
-  status: LeilaoRow["status"];
-};
-
-export function mapLeilao(row: LeilaoRow): LeilaoMapped {
+function mapAuction(row: LeilaoRow, lanceMinimo: number): AuctionUI {
+  const status = (row.status as AuctionUI["status"]) ?? "ativo";
   return {
-    id: numericId(row.id),
-    uuid: row.id,
-    animalId: numericId(row.animal_id),
-    animalUuid: row.animal_id,
+    id: numIdFor(row.id),
+    animalId: numIdFor(row.animal_id),
     startDate: new Date(row.data_inicio).getTime(),
     endDate: new Date(row.data_fim).getTime(),
-    currentBid: Number(row.valor_lance_atual ?? 0),
-    status: row.status,
+    startingPrice: lanceMinimo,
+    status,
   };
 }
 
-export type LanceMapped = {
-  id: number;
-  uuid: string;
-  leilaoId: number;
-  leilaoUuid: string;
-  userId: number;
-  userUuid: string;
-  value: number;
-  createdAt: number;
-};
-
-export function mapLance(row: LanceRow): LanceMapped {
+function mapBid(row: LanceRow, animalUuid: string | undefined): BidUI {
+  const value = Number(row.valor);
   return {
-    id: numericId(row.id),
-    uuid: row.id,
-    leilaoId: numericId(row.leilao_id),
-    leilaoUuid: row.leilao_id,
-    userId: numericId(row.comprador_id),
-    userUuid: row.comprador_id,
-    value: Number(row.valor),
+    id: numIdFor(row.id),
+    userId: numIdFor(row.comprador_id),
+    animalId: animalUuid ? numIdFor(animalUuid) : 0,
+    auctionId: numIdFor(row.leilao_id),
+    value,
+    amount: value,
     createdAt: new Date(row.created_at ?? Date.now()).getTime(),
+    status: "em leilão",
+    paid: false,
   };
 }
 
-export type PerfilMapped = {
-  id: number;
-  uuid: string;
-  nome: string;
-  tipo: PerfilRow["tipo_usuario"];
-  cpfCnpj: string | null;
-  telefone: string | null;
+// ---------- loadAll ----------
+export type LoadAllResult = {
+  animalsUI: AnimalUI[];
+  auctionsUI: AuctionUI[];
+  bidsUI: BidUI[];
+  leilaoIdToAnimalUuid: Map<string, string>;
 };
 
-export function mapPerfil(row: PerfilRow): PerfilMapped {
-  return {
-    id: numericId(row.id),
-    uuid: row.id,
-    nome: row.nome,
-    tipo: row.tipo_usuario,
-    cpfCnpj: row.cpf_cnpj,
-    telefone: row.telefone,
-  };
+export async function loadAll(): Promise<LoadAllResult> {
+  const [animaisRes, leiloesRes, lancesRes, perfisRes] = await Promise.all([
+    supabase.from("animais").select("*").order("created_at", { ascending: false }),
+    supabase.from("leiloes").select("*"),
+    supabase.from("lances").select("*").order("created_at", { ascending: false }),
+    supabase.from("perfis").select("*"),
+  ]);
+  if (animaisRes.error) throw animaisRes.error;
+  if (leiloesRes.error) throw leiloesRes.error;
+  if (lancesRes.error) throw lancesRes.error;
+  if (perfisRes.error) throw perfisRes.error;
+
+  const animais = animaisRes.data ?? [];
+  const leiloes = leiloesRes.data ?? [];
+  const lances = lancesRes.data ?? [];
+  const perfis = perfisRes.data ?? [];
+
+  const perfilById = new Map(perfis.map((p) => [p.id, p]));
+  const leilaoByAnimal = new Map<string, LeilaoRow>();
+  const leilaoIdToAnimalUuid = new Map<string, string>();
+  for (const l of leiloes) {
+    leilaoIdToAnimalUuid.set(l.id, l.animal_id);
+    const prev = leilaoByAnimal.get(l.animal_id);
+    // prefer ativo, else most recent data_inicio
+    if (!prev) leilaoByAnimal.set(l.animal_id, l);
+    else if (prev.status !== "ativo" && l.status === "ativo") leilaoByAnimal.set(l.animal_id, l);
+  }
+
+  const animalByUuid = new Map(animais.map((a) => [a.id, a]));
+  const animalsUI: AnimalUI[] = animais.map((a) => {
+    const sellerName = perfilById.get(a.produtor_id)?.nome ?? "Produtor";
+    return mapAnimal(a, sellerName, leilaoByAnimal.get(a.id));
+  });
+
+  const auctionsUI: AuctionUI[] = leiloes.map((l) => {
+    const a = animalByUuid.get(l.animal_id);
+    return mapAuction(l, Number(a?.lance_minimo ?? 0));
+  });
+
+  const bidsUI: BidUI[] = lances.map((b) => mapBid(b, leilaoIdToAnimalUuid.get(b.leilao_id)));
+
+  return { animalsUI, auctionsUI, bidsUI, leilaoIdToAnimalUuid };
 }
 
-// ---------- Perfis ----------
-export async function getPerfil(userId: string): Promise<PerfilMapped | null> {
-  const { data, error } = await supabase
-    .from("perfis")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? mapPerfil(data) : null;
-}
-
-export async function updatePerfil(
-  userId: string,
+// ---------- Mutations ----------
+export async function atualizarPerfil(
+  userUuid: string,
   patch: Partial<Pick<PerfilRow, "nome" | "tipo_usuario" | "cpf_cnpj" | "telefone">>,
-): Promise<PerfilMapped> {
-  const { data, error } = await supabase
-    .from("perfis")
-    .update(patch)
-    .eq("id", userId)
-    .select("*")
-    .single();
+): Promise<void> {
+  const { error } = await supabase.from("perfis").update(patch).eq("id", userUuid);
   if (error) throw error;
-  return mapPerfil(data);
 }
 
-// ---------- Animais ----------
-export async function listAnimais(): Promise<AnimalMapped[]> {
-  const { data, error } = await supabase
-    .from("animais")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map(mapAnimal);
-}
-
-export async function createAnimal(input: {
-  produtor_id: string;
+export async function criarAnimalComLeilao(input: {
+  produtorId: string;
   identificacao: string;
   raca?: string;
   idade?: number;
   peso?: number;
   lance_minimo?: number;
   fotos?: string[];
-  status?: AnimalRow["status"];
-}): Promise<AnimalMapped> {
-  const { data, error } = await supabase
+}): Promise<void> {
+  const { error } = await supabase.from("animais").insert({
+    produtor_id: input.produtorId,
+    identificacao: input.identificacao,
+    raca: input.raca ?? null,
+    idade: input.idade ?? null,
+    peso: input.peso ?? null,
+    lance_minimo: input.lance_minimo ?? 0,
+    fotos: input.fotos ?? [],
+    status: "cadastrado",
+  });
+  if (error) throw error;
+}
+
+// Place an existing animal into auction by creating a leilao row and
+// flipping the animal status to em_leilao.
+export async function listarLeilaoExistente(
+  animalNumId: number,
+  durationDays: number,
+  _startingPrice: number,
+): Promise<void> {
+  const animalUuid = uuidFromNumId(animalNumId);
+  if (!animalUuid) throw new Error("Animal não encontrado");
+  const now = new Date();
+  const end = new Date(now.getTime() + Math.max(1, durationDays) * 24 * 60 * 60 * 1000);
+  const { error: insErr } = await supabase.from("leiloes").insert({
+    animal_id: animalUuid,
+    data_inicio: now.toISOString(),
+    data_fim: end.toISOString(),
+    status: "ativo",
+    valor_lance_atual: 0,
+  });
+  if (insErr) throw insErr;
+  const { error: updErr } = await supabase
     .from("animais")
-    .insert({
-      produtor_id: input.produtor_id,
-      identificacao: input.identificacao,
-      raca: input.raca ?? null,
-      idade: input.idade ?? null,
-      peso: input.peso ?? null,
-      lance_minimo: input.lance_minimo ?? 0,
-      fotos: input.fotos ?? [],
-      status: input.status ?? "cadastrado",
-    })
-    .select("*")
-    .single();
-  if (error) throw error;
-  return mapAnimal(data);
+    .update({ status: "em_leilao" })
+    .eq("id", animalUuid);
+  if (updErr) throw updErr;
 }
 
-export async function updateAnimal(
-  animalUuid: string,
-  patch: Partial<
-    Pick<AnimalRow, "identificacao" | "raca" | "idade" | "peso" | "lance_minimo" | "fotos" | "status">
-  >,
-): Promise<AnimalMapped> {
-  const { data, error } = await supabase
-    .from("animais")
-    .update(patch)
-    .eq("id", animalUuid)
-    .select("*")
-    .single();
-  if (error) throw error;
-  return mapAnimal(data);
-}
-
-export async function deleteAnimal(animalUuid: string): Promise<void> {
-  const { error } = await supabase.from("animais").delete().eq("id", animalUuid);
+export async function darLance(
+  auctionNumId: number,
+  userUuid: string,
+  amount: number,
+): Promise<void> {
+  const leilaoUuid = uuidFromNumId(auctionNumId);
+  if (!leilaoUuid) throw new Error("Leilão não encontrado");
+  const { error } = await supabase.from("lances").insert({
+    leilao_id: leilaoUuid,
+    comprador_id: userUuid,
+    valor: amount,
+  });
   if (error) throw error;
 }
 
-// ---------- Leilões ----------
-export async function listLeiloes(): Promise<LeilaoMapped[]> {
-  const { data, error } = await supabase.from("leiloes").select("*");
-  if (error) throw error;
-  return (data ?? []).map(mapLeilao);
-}
-
-export async function createLeilao(input: {
-  animal_id: string;
-  data_inicio: Date;
-  data_fim: Date;
-  status?: LeilaoRow["status"];
-}): Promise<LeilaoMapped> {
-  const { data, error } = await supabase
-    .from("leiloes")
-    .insert({
-      animal_id: input.animal_id,
-      data_inicio: input.data_inicio.toISOString(),
-      data_fim: input.data_fim.toISOString(),
-      status: input.status ?? "ativo",
-      valor_lance_atual: 0,
-    })
-    .select("*")
-    .single();
-  if (error) throw error;
-  return mapLeilao(data);
-}
-
-export async function updateLeilao(
-  leilaoUuid: string,
-  patch: Partial<Pick<LeilaoRow, "data_inicio" | "data_fim" | "status" | "valor_lance_atual">>,
-): Promise<LeilaoMapped> {
-  const { data, error } = await supabase
-    .from("leiloes")
-    .update(patch)
-    .eq("id", leilaoUuid)
-    .select("*")
-    .single();
-  if (error) throw error;
-  return mapLeilao(data);
-}
-
-// ---------- Lances ----------
-export async function listLances(): Promise<LanceMapped[]> {
-  const { data, error } = await supabase
-    .from("lances")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map(mapLance);
-}
-
-export async function createLance(input: {
-  leilao_id: string;
-  comprador_id: string;
-  valor: number;
-}): Promise<LanceMapped> {
-  const { data, error } = await supabase
-    .from("lances")
-    .insert({
-      leilao_id: input.leilao_id,
-      comprador_id: input.comprador_id,
-      valor: input.valor,
-    })
-    .select("*")
-    .single();
-  if (error) throw error;
-  return mapLance(data);
-}
-
-// ---------- Realtime ----------
-export function subscribeLancesRealtime(onInsert: (lance: LanceMapped) => void) {
-  const channel = supabase
-    .channel("realtime-lances")
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "lances" },
-      (payload) => onInsert(mapLance(payload.new as LanceRow)),
-    )
-    .subscribe();
-  return () => {
-    supabase.removeChannel(channel);
-  };
-}
-
-export function subscribeLeiloesRealtime(onUpdate: (leilao: LeilaoMapped) => void) {
-  const channel = supabase
-    .channel("realtime-leiloes")
-    .on(
-      "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "leiloes" },
-      (payload) => onUpdate(mapLeilao(payload.new as LeilaoRow)),
-    )
-    .subscribe();
-  return () => {
-    supabase.removeChannel(channel);
-  };
+export async function finalizarLeilao(
+  animalNumId: number,
+  auctionNumId?: number,
+): Promise<void> {
+  const animalUuid = uuidFromNumId(animalNumId);
+  if (animalUuid) {
+    const { error } = await supabase
+      .from("animais")
+      .update({ status: "vendido" })
+      .eq("id", animalUuid);
+    if (error) throw error;
+  }
+  if (auctionNumId != null) {
+    const leilaoUuid = uuidFromNumId(auctionNumId);
+    if (leilaoUuid) {
+      const { error } = await supabase
+        .from("leiloes")
+        .update({ status: "finalizado" })
+        .eq("id", leilaoUuid);
+      if (error) throw error;
+    }
+  }
 }
