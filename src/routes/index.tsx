@@ -870,17 +870,21 @@ function AuthScreen({ onAuth }: { onAuth: (u?: User) => void }) {
         <Field label="E-mail" type="email" value={form.email} onChange={upd("email")} required />
         <Field label="Senha" type="password" value={form.password} onChange={upd("password")} required />
 
+        {error && <div className="text-xs text-red-600">{error}</div>}
+
         <button
           type="submit"
-          className="w-full rounded-lg py-3 font-semibold text-white shadow mt-2"
+          disabled={loading}
+          className="w-full rounded-lg py-3 font-semibold text-white shadow mt-2 disabled:opacity-60"
           style={{ backgroundColor: PRIMARY }}
         >
-          {mode === "login" ? "Entrar" : "Criar conta"}
+          {loading ? "Aguarde..." : mode === "login" ? "Entrar" : "Criar conta"}
         </button>
       </form>
     </div>
   );
 }
+
 
 // ---------- Home ----------
 const PLACEHOLDER_IMG =
