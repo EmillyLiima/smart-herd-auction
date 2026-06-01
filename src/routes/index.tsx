@@ -396,12 +396,13 @@ function Index() {
         <main className="flex-1 pb-20">
           {view.name === "auth" && (
             <AuthScreen
-              onAuth={(u) => {
-                setUser(u);
+              onAuth={() => {
+                // session listener will push state; just navigate
                 setView({ name: "tab", tab: "home" });
               }}
             />
           )}
+
 
           {view.name === "tab" && view.tab === "home" && (
             <HomeScreen
