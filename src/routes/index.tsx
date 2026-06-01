@@ -779,8 +779,10 @@ function BottomNav({
 }
 
 // ---------- Auth ----------
-function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
+function AuthScreen({ onAuth }: { onAuth: (u?: User) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -794,31 +796,42 @@ function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.email || !form.password) return;
-    const cpf = form.cpf || "000.000.000-00";
-    onAuth({
-      id: Date.now(),
-      fullName: form.fullName || form.email.split("@")[0],
-      email: form.email,
-      phone: form.phone || "(00) 00000-0000",
-      cpf,
-      cpfOrCnpj: cpf,
-      createdAt: Date.now(),
-      city: form.city || "—",
-      state: form.state || "—",
-      avatar: "",
-      address: {
-        street: "",
-        number: "",
-        neighborhood: "",
-        city: form.city || "",
-        state: form.state || "",
-        zip: "",
-      },
-    });
+    setError("");
+    setLoading(true);
+    try {
+      if (mode === "register") {
+        const { error } = await supabase.auth.signUp({
+          email: form.email,
+          password: form.password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/`,
+            data: {
+              name: form.fullName || form.email.split("@")[0],
+              nome: form.fullName || form.email.split("@")[0],
+              phone: form.phone,
+            },
+          },
+        });
+        if (error) throw error;
+        onAuth();
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: form.email,
+          password: form.password,
+        });
+        if (error) throw error;
+        onAuth();
+      }
+    } catch (err: any) {
+      setError(err.message || "Erro de autenticação");
+    } finally {
+      setLoading(false);
+    }
   };
+
 
   return (
     <div className="px-6 py-8">
