@@ -474,37 +474,28 @@ function Index() {
                 setView({ name: "shipment", shipmentId: id });
               }}
               onBid={(amount) => {
+                if (!userUuid) {
+                  showToast("Faça login para dar lance.");
+                  return -1;
+                }
                 const animal = animals.find((a) => a.id === view.animalId);
-                const newBid: Bid = {
-                  id: Date.now(),
-                  userId: user?.id ?? 0,
-                  animalId: view.animalId,
-                  auctionId: animal?.auctionId,
-                  value: amount,
-                  amount,
-                  createdAt: Date.now(),
-                  status: "em leilão",
-                  paid: false,
-                };
-                setBids((b) => [newBid, ...b]);
-                setAnimals((all) =>
-                  all.map((a) =>
-                    a.id === view.animalId ? { ...a, price: amount } : a,
-                  ),
-                );
-                showToast("Lance registrado com sucesso!");
-                return newBid.id;
+                if (!animal?.auctionId) {
+                  showToast("Esse animal não está em leilão.");
+                  return -1;
+                }
+                darLance(animal.auctionId, userUuid, amount)
+                  .then(() => showToast("Lance registrado com sucesso!"))
+                  .catch((e) => showToast(e.message || "Erro ao dar lance"));
+                return Date.now();
               }}
               onEndAuction={() => {
-                setAnimals((all) =>
-                  all.map((a) =>
-                    a.id === view.animalId
-                      ? { ...a, status: "vendido", auctionEndsAt: Date.now() }
-                      : a,
-                  ),
-                );
-                showToast("Leilão encerrado. Pagamento liberado.");
+                const animal = animals.find((a) => a.id === view.animalId);
+                if (!animal) return;
+                finalizarLeilao(animal.id, animal.auctionId)
+                  .then(() => showToast("Leilão encerrado. Pagamento liberado."))
+                  .catch((e) => showToast(e.message || "Erro"));
               }}
+
               onPaid={(bidId) => {
                 if (!hasAddress(user)) {
                   setView({ name: "addressForm", pendingBidId: bidId, returnTo: "detail" });
