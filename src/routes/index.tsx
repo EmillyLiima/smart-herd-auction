@@ -1766,7 +1766,7 @@ function AddAnimalScreen({
   };
   const removeHealthDoc = () => setHealthDoc(null);
   const fmtSize = (b: number) => b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
-  const _unused_orig = () => ({
+  
   const upd = (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((p) => ({ ...p, [k]: e.target.value }));
