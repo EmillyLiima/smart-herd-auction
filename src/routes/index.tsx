@@ -1885,8 +1885,54 @@ function AddAnimalScreen({
 
       <TextArea label="Descrição" value={f.description} onChange={upd("description")} />
 
-      <div className="rounded-lg border border-stone-200 p-3 space-y-2 bg-stone-50">
+      <div className="rounded-lg border border-stone-200 p-3 space-y-3 bg-stone-50">
         <div className="text-sm font-semibold text-stone-700">Ficha sanitária</div>
+
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white p-3">
+          {healthDoc ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-emerald-700">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">✓</span>
+                <span className="font-semibold">Upload concluído</span>
+              </div>
+              <div className="text-sm text-stone-700 break-all">{healthDoc.name}</div>
+              <div className="text-xs text-stone-500">{fmtSize(healthDoc.size)} · {healthDoc.type.replace("application/", "").toUpperCase()}</div>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={removeHealthDoc}
+                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Remover
+                </button>
+                <label className="cursor-pointer rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50">
+                  Substituir
+                  <input
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/jpg,image/png,.pdf,.jpg,.jpeg,.png"
+                    className="hidden"
+                    onChange={(e) => { removeHealthDoc(); onHealthDocFile(e); }}
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 py-3 text-center">
+              <span className="text-sm font-semibold" style={{ color: PRIMARY }}>Anexar documento</span>
+              <span className="text-[11px] text-stone-500">PDF, JPG, JPEG ou PNG</span>
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/jpg,image/png,.pdf,.jpg,.jpeg,.png"
+                className="hidden"
+                onChange={onHealthDocFile}
+              />
+            </label>
+          )}
+        </div>
+
+        <div className="text-[11px] text-stone-500">
+          Os campos abaixo são opcionais{healthDoc ? " — você já anexou a ficha sanitária." : "."}
+        </div>
         <Field label="Vacinas (separadas por vírgula)" value={f.vaccines} onChange={upd("vaccines")} />
         <Field label="Medicamentos (separados por vírgula)" value={f.medications} onChange={upd("medications")} />
         <TextArea label="Observações" value={f.notes} onChange={upd("notes")} />
