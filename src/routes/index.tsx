@@ -48,6 +48,12 @@ type Animal = {
     medications: string[];
     notes: string;
   };
+  healthDocument?: {
+    name: string;
+    size: number;
+    type: string;
+    dataUrl: string;
+  };
   status: AnimalStatus;
   auctionId?: number;
   auctionEndsAt?: number;
@@ -1159,10 +1165,31 @@ function DetailScreen({
         </Section>
 
         <Section title="Ficha sanitária">
+          {animal.healthDocument && (
+            <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">✓</span>
+                Ficha sanitária anexada
+              </div>
+              <div className="mt-1 text-xs text-stone-600 break-all">{animal.healthDocument.name}</div>
+              <a
+                href={animal.healthDocument.dataUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download={animal.healthDocument.name}
+                className="mt-2 inline-block rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                style={{ backgroundColor: PRIMARY }}
+              >
+                Visualizar ficha sanitária
+              </a>
+            </div>
+          )}
           <div className="text-xs">
             <div className="font-semibold text-stone-700">Vacinas</div>
             <ul className="list-disc list-inside text-stone-600 mb-2">
-              {animal.health.vaccines.map((v) => <li key={v}>{v}</li>)}
+              {animal.health.vaccines.length
+                ? animal.health.vaccines.map((v) => <li key={v}>{v}</li>)
+                : <li className="list-none text-stone-400">Nenhum registro</li>}
             </ul>
             <div className="font-semibold text-stone-700">Medicamentos</div>
             <ul className="list-disc list-inside text-stone-600 mb-2">
@@ -1171,7 +1198,7 @@ function DetailScreen({
                 : <li className="list-none text-stone-400">Nenhum registro</li>}
             </ul>
             <div className="font-semibold text-stone-700">Observações</div>
-            <p className="text-stone-600">{animal.health.notes}</p>
+            <p className="text-stone-600">{animal.health.notes || <span className="text-stone-400">Sem observações</span>}</p>
           </div>
         </Section>
 
@@ -1742,6 +1769,25 @@ function AddAnimalScreen({
     medications: "",
     notes: "",
   });
+  const [healthDoc, setHealthDoc] = useState<null | { name: string; size: number; type: string; dataUrl: string }>(null);
+  const onHealthDocFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowed = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
+    if (!allowed.includes(file.type)) {
+      alert("Formato não suportado. Use PDF, JPG, JPEG ou PNG.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setHealthDoc({ name: file.name, size: file.size, type: file.type, dataUrl: reader.result as string });
+    };
+    reader.readAsDataURL(file);
+  };
+  const removeHealthDoc = () => setHealthDoc(null);
+  const fmtSize = (b: number) => b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  
   const upd = (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((p) => ({ ...p, [k]: e.target.value }));
@@ -1783,6 +1829,7 @@ function AddAnimalScreen({
         notes: f.notes,
       },
       status: "nao_listado",
+      ...(healthDoc ? { healthDocument: healthDoc } : {}),
     });
   };
 
@@ -1859,8 +1906,54 @@ function AddAnimalScreen({
 
       <TextArea label="Descrição" value={f.description} onChange={upd("description")} />
 
-      <div className="rounded-lg border border-stone-200 p-3 space-y-2 bg-stone-50">
+      <div className="rounded-lg border border-stone-200 p-3 space-y-3 bg-stone-50">
         <div className="text-sm font-semibold text-stone-700">Ficha sanitária</div>
+
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white p-3">
+          {healthDoc ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-emerald-700">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">✓</span>
+                <span className="font-semibold">Upload concluído</span>
+              </div>
+              <div className="text-sm text-stone-700 break-all">{healthDoc.name}</div>
+              <div className="text-xs text-stone-500">{fmtSize(healthDoc.size)} · {healthDoc.type.replace("application/", "").toUpperCase()}</div>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={removeHealthDoc}
+                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Remover
+                </button>
+                <label className="cursor-pointer rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50">
+                  Substituir
+                  <input
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/jpg,image/png,.pdf,.jpg,.jpeg,.png"
+                    className="hidden"
+                    onChange={(e) => { removeHealthDoc(); onHealthDocFile(e); }}
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 py-3 text-center">
+              <span className="text-sm font-semibold" style={{ color: PRIMARY }}>Anexar documento</span>
+              <span className="text-[11px] text-stone-500">PDF, JPG, JPEG ou PNG</span>
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/jpg,image/png,.pdf,.jpg,.jpeg,.png"
+                className="hidden"
+                onChange={onHealthDocFile}
+              />
+            </label>
+          )}
+        </div>
+
+        <div className="text-[11px] text-stone-500">
+          Os campos abaixo são opcionais{healthDoc ? " — você já anexou a ficha sanitária." : "."}
+        </div>
         <Field label="Vacinas (separadas por vírgula)" value={f.vaccines} onChange={upd("vaccines")} />
         <Field label="Medicamentos (separados por vírgula)" value={f.medications} onChange={upd("medications")} />
         <TextArea label="Observações" value={f.notes} onChange={upd("notes")} />
