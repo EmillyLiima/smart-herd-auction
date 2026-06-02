@@ -1808,6 +1808,7 @@ function AddAnimalScreen({
         notes: f.notes,
       },
       status: "nao_listado",
+      ...(healthDoc ? { healthDocument: healthDoc } : {}),
     });
   };
 
