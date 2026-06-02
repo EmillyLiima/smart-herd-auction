@@ -48,6 +48,12 @@ type Animal = {
     medications: string[];
     notes: string;
   };
+  healthDocument?: {
+    name: string;
+    size: number;
+    type: string;
+    dataUrl: string;
+  };
   status: AnimalStatus;
   auctionId?: number;
   auctionEndsAt?: number;
