@@ -1165,10 +1165,31 @@ function DetailScreen({
         </Section>
 
         <Section title="Ficha sanitária">
+          {animal.healthDocument && (
+            <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">✓</span>
+                Ficha sanitária anexada
+              </div>
+              <div className="mt-1 text-xs text-stone-600 break-all">{animal.healthDocument.name}</div>
+              <a
+                href={animal.healthDocument.dataUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download={animal.healthDocument.name}
+                className="mt-2 inline-block rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                style={{ backgroundColor: PRIMARY }}
+              >
+                Visualizar ficha sanitária
+              </a>
+            </div>
+          )}
           <div className="text-xs">
             <div className="font-semibold text-stone-700">Vacinas</div>
             <ul className="list-disc list-inside text-stone-600 mb-2">
-              {animal.health.vaccines.map((v) => <li key={v}>{v}</li>)}
+              {animal.health.vaccines.length
+                ? animal.health.vaccines.map((v) => <li key={v}>{v}</li>)
+                : <li className="list-none text-stone-400">Nenhum registro</li>}
             </ul>
             <div className="font-semibold text-stone-700">Medicamentos</div>
             <ul className="list-disc list-inside text-stone-600 mb-2">
@@ -1177,7 +1198,7 @@ function DetailScreen({
                 : <li className="list-none text-stone-400">Nenhum registro</li>}
             </ul>
             <div className="font-semibold text-stone-700">Observações</div>
-            <p className="text-stone-600">{animal.health.notes}</p>
+            <p className="text-stone-600">{animal.health.notes || <span className="text-stone-400">Sem observações</span>}</p>
           </div>
         </Section>
 
