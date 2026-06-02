@@ -1748,6 +1748,25 @@ function AddAnimalScreen({
     medications: "",
     notes: "",
   });
+  const [healthDoc, setHealthDoc] = useState<null | { name: string; size: number; type: string; dataUrl: string }>(null);
+  const onHealthDocFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowed = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
+    if (!allowed.includes(file.type)) {
+      alert("Formato não suportado. Use PDF, JPG, JPEG ou PNG.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setHealthDoc({ name: file.name, size: file.size, type: file.type, dataUrl: reader.result as string });
+    };
+    reader.readAsDataURL(file);
+  };
+  const removeHealthDoc = () => setHealthDoc(null);
+  const fmtSize = (b: number) => b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  const _unused_orig = () => ({
   const upd = (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((p) => ({ ...p, [k]: e.target.value }));
