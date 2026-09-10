@@ -1051,6 +1051,190 @@ function AnimalCard({ animal: a, onClick }: { animal: Animal; onClick: () => voi
   );
 }
 
+// ---------- Shared payment panel (Pix + Cartão de Crédito) ----------
+function PaymentPanel({
+  amount,
+  pixCode,
+  onConfirm,
+}: {
+  amount: number;
+  pixCode: string;
+  onConfirm: () => void;
+}) {
+  const [method, setMethod] = useState<"pix" | "cartao">("pix");
+  const [pixShown, setPixShown] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [card, setCard] = useState({ holder: "", number: "", exp: "", cvv: "", installments: 1 });
+  const [error, setError] = useState("");
+
+  const pay = () => {
+    setPaying(true);
+    setTimeout(onConfirm, 700);
+  };
+
+  const payCard = () => {
+    const digits = card.number.replace(/\D/g, "");
+    if (!card.holder.trim()) return setError("Informe o nome do titular");
+    if (digits.length < 13) return setError("Número do cartão inválido");
+    if (!/^\d{2}\/\d{2}$/.test(card.exp)) return setError("Validade deve estar no formato MM/AA");
+    if (!/^\d{3,4}$/.test(card.cvv)) return setError("CVV inválido");
+    setError("");
+    pay();
+  };
+
+  const parcela = amount / card.installments;
+
+  return (
+    <>
+      <div className="rounded-xl border border-stone-200 p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-stone-600">Valor final</span>
+          <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(amount)}</span>
+        </div>
+        <div className="mt-1 text-xs text-stone-400">
+          {method === "pix" ? "Pagamento via Pix" : "Pagamento via Cartão de Crédito"}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        {(["pix", "cartao"] as const).map((m) => {
+          const active = method === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              onClick={() => { setMethod(m); setError(""); }}
+              className={`rounded-lg border py-2.5 text-sm font-semibold ${active ? "text-white" : "border-stone-200 bg-white text-stone-600"}`}
+              style={active ? { backgroundColor: PRIMARY, borderColor: PRIMARY } : undefined}
+            >
+              {m === "pix" ? "Pix" : "Cartão de Crédito"}
+            </button>
+          );
+        })}
+      </div>
+
+      {method === "pix" ? (
+        !pixShown ? (
+          <button
+            onClick={() => setPixShown(true)}
+            className="w-full rounded-lg py-3 font-semibold text-white"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            Gerar Pix
+          </button>
+        ) : (
+          <>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+              <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
+              <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
+                {pixCode}
+              </div>
+              <div className="mt-3 flex justify-center">
+                <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
+              </div>
+            </div>
+            <button
+              onClick={pay}
+              disabled={paying}
+              className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: PRIMARY }}
+            >
+              {paying ? "Processando..." : "Confirmar pagamento"}
+            </button>
+          </>
+        )
+      ) : (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-3">
+            <label className="block">
+              <span className="text-xs font-semibold uppercase text-stone-500">Nome do titular</span>
+              <input
+                value={card.holder}
+                onChange={(e) => setCard((p) => ({ ...p, holder: e.target.value }))}
+                placeholder="Como está no cartão"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-500"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold uppercase text-stone-500">Número do cartão</span>
+              <input
+                value={card.number}
+                inputMode="numeric"
+                maxLength={19}
+                onChange={(e) =>
+                  setCard((p) => ({
+                    ...p,
+                    number: e.target.value.replace(/\D/g, "").slice(0, 16).replace(/(.{4})/g, "$1 ").trim(),
+                  }))
+                }
+                placeholder="0000 0000 0000 0000"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono outline-none focus:border-stone-500"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-xs font-semibold uppercase text-stone-500">Validade</span>
+                <input
+                  value={card.exp}
+                  inputMode="numeric"
+                  maxLength={5}
+                  onChange={(e) => {
+                    const d = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    setCard((p) => ({ ...p, exp: d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d }));
+                  }}
+                  placeholder="MM/AA"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-500"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold uppercase text-stone-500">CVV</span>
+                <input
+                  value={card.cvv}
+                  inputMode="numeric"
+                  maxLength={4}
+                  onChange={(e) => setCard((p) => ({ ...p, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
+                  placeholder="000"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-500"
+                />
+              </label>
+            </div>
+            <label className="block">
+              <span className="text-xs font-semibold uppercase text-stone-500">Parcelas</span>
+              <select
+                value={card.installments}
+                onChange={(e) => setCard((p) => ({ ...p, installments: Number(e.target.value) }))}
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}x de {fmt(amount / n)}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-stone-400">
+                {card.installments}x de {fmt(parcela)} · total {fmt(amount)}
+              </span>
+            </label>
+          </div>
+
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+          )}
+
+          <button
+            onClick={payCard}
+            disabled={paying}
+            className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
+            style={{ backgroundColor: PRIMARY }}
+          >
+            {paying ? "Processando..." : "Confirmar pagamento"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 
 // ---------- Detail + Bid + Payment ----------
 function DetailScreen({
@@ -1274,45 +1458,11 @@ function DetailScreen({
             )}
 
             {canPay && (
-              <>
-                <div className="rounded-xl border border-stone-200 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-stone-600">Valor final</span>
-                    <span className="text-2xl font-bold" style={{ color: PRIMARY }}>{fmt(displayAmount)}</span>
-                  </div>
-                  <div className="mt-1 text-xs text-stone-400">Pagamento via Pix</div>
-                </div>
-
-                {!pixCode ? (
-                  <button
-                    onClick={generatePix}
-                    className="w-full rounded-lg py-3 font-semibold text-white"
-                    style={{ backgroundColor: PRIMARY }}
-                  >
-                    Gerar Pix
-                  </button>
-                ) : (
-                  <>
-                    <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
-                      <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
-                      <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
-                        {pixCode}
-                      </div>
-                      <div className="mt-3 flex justify-center">
-                        <div className="h-32 w-32 bg-[repeating-conic-gradient(#000_0_25%,#fff_0_50%)] bg-[size:8px_8px] rounded" />
-                      </div>
-                    </div>
-                    <button
-                      onClick={confirm}
-                      disabled={paying}
-                      className="w-full rounded-lg py-3 font-semibold text-white disabled:opacity-60"
-                      style={{ backgroundColor: PRIMARY }}
-                    >
-                      {paying ? "Processando..." : "Confirmar pagamento"}
-                    </button>
-                  </>
-                )}
-              </>
+              <PaymentPanel
+                amount={displayAmount}
+                pixCode={pixCode ?? `00020126${String(winnerBidId ?? 0).padStart(8, "0")}5204000053039865802BR5910AGROBOV6009SAOPAULO${Math.floor(displayAmount)}`}
+                onConfirm={confirm}
+              />
             )}
           </div>
         )}
@@ -2327,23 +2477,15 @@ function PurchaseHistoryScreen({
                 className="w-full rounded-lg py-3 font-semibold text-white"
                 style={{ backgroundColor: PRIMARY }}
               >
-                Gerar Pix
+                Pagar
               </button>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
-                  <div className="text-xs uppercase text-stone-500 mb-2">Código Pix copia e cola</div>
-                  <div className="break-all rounded bg-white p-3 text-xs font-mono text-stone-700 border border-stone-200">
-                    00020126{String(b.id).slice(-8)}5204000053039865802BR5910AGROBOV6009SAOPAULO{Math.floor(b.value)}
-                  </div>
-                </div>
-                <button
-                  onClick={() => onPay(b.id)}
-                  className="w-full rounded-lg py-3 font-semibold text-white"
-                  style={{ backgroundColor: PRIMARY }}
-                >
-                  Confirmar pagamento
-                </button>
+                <PaymentPanel
+                  amount={b.value}
+                  pixCode={`00020126${String(b.id).padStart(8, "0")}5204000053039865802BR5910AGROBOV6009SAOPAULO${Math.floor(b.value)}`}
+                  onConfirm={() => onPay(b.id)}
+                />
               </div>
             )}
           </div>
