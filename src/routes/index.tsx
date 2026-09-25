@@ -4,6 +4,16 @@ import logo from "@/assets/agrobov-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Index,
+  head: () => ({
+    meta: [
+      { title: "Agrobov | Leilões de gado" },
+      { name: "description", content: "Encontre animais em leilão, acompanhe lances e gerencie seus animais na Agrobov." },
+      { property: "og:title", content: "Agrobov | Leilões de gado" },
+      { property: "og:description", content: "Encontre animais em leilão, acompanhe lances e gerencie seus animais na Agrobov." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
 });
 
 // ---------- Types ----------
@@ -12,7 +22,7 @@ type View =
   | { name: "auth" }
   | { name: "tab"; tab: Tab }
   | { name: "detail"; animalId: number }
-  | { name: "addAnimal" }
+  | { name: "addAnimal"; animalId?: number; returnTo?: "detail" | "myanimals" }
   | { name: "producerSignup" }
   | { name: "editProfile" }
   | { name: "addCard" }
@@ -36,6 +46,7 @@ type Animal = {
   breed: string;
   age: number;
   weight: number;
+  sex?: string;
   price: number;
   image: string;
   location: string;
@@ -240,6 +251,27 @@ function Index() {
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
   const [toast, setToast] = useState<string>("");
+  const [deleteAnimalId, setDeleteAnimalId] = useState<number | null>(null);
+  const animalToDelete = animals.find((a) => a.id === deleteAnimalId);
+  const detailAnimal = view.name === "detail" ? animals.find((a) => a.id === view.animalId) : undefined;
+
+  const ownsAnimal = (a: Animal) => !!user && (a.sellerId != null ? a.sellerId === user.id : a.seller === user.fullName);
+  const requestDelete = (id: number) => {
+    const animal = animals.find((a) => a.id === id);
+    if (animal && ownsAnimal(animal)) setDeleteAnimalId(id);
+  };
+  const confirmDelete = () => {
+    const id = deleteAnimalId;
+    if (id == null || !animals.some((a) => a.id === id && ownsAnimal(a))) return;
+    setAnimals((all) => all.filter((a) => a.id !== id));
+    setAuctions((all) => all.filter((a) => a.animalId !== id));
+    setBids((all) => all.filter((b) => b.animalId !== id));
+    setShipments((all) => all.filter((s) => s.animalId !== id));
+    setPaidShipmentId(null);
+    setDeleteAnimalId(null);
+    setView({ name: "tab", tab: "myanimals" });
+    showToast("Animal excluído.");
+  };
 
   const showToast = (m: string) => {
     setToast(m);
@@ -342,6 +374,8 @@ function Index() {
               user={user}
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
+              onEdit={(id) => setView({ name: "addAnimal", animalId: id, returnTo: "myanimals" })}
+              onDelete={requestDelete}
               onList={(id, durationDays, startingPrice) => {
                 const auctionId = Date.now();
                 const startDate = Date.now();
@@ -397,9 +431,12 @@ function Index() {
             />
           )}
 
-          {view.name === "detail" && (
+          {view.name === "detail" && detailAnimal && (
             <DetailScreen
-              animal={animals.find((a) => a.id === view.animalId)!}
+              animal={detailAnimal}
+              isOwner={ownsAnimal(detailAnimal)}
+              onEdit={() => setView({ name: "addAnimal", animalId: view.animalId, returnTo: "detail" })}
+              onDelete={() => requestDelete(view.animalId)}
               bids={bids}
               currentUserId={user?.id ?? 0}
               paidShipmentId={paidShipmentId}
@@ -453,8 +490,27 @@ function Index() {
           {view.name === "addAnimal" && (
             user?.isProducer ? (
               <AddAnimalScreen
+                key={view.animalId ?? "new"}
                 user={user}
+                animal={view.animalId == null ? undefined : animals.find((a) => a.id === view.animalId && ownsAnimal(a))}
                 onSave={(a) => {
+                  if (view.name === "addAnimal" && view.animalId != null) {
+                    const existing = animals.find((item) => item.id === view.animalId && ownsAnimal(item));
+                    if (!existing) return;
+                    const active = existing.status === "em_leilao";
+                    setAnimals((all) => all.map((item) => item.id === existing.id
+                      ? { ...item, ...(active ? {
+                          description: a.description, image: a.image, location: a.location, health: a.health,
+                        } : {
+                          name: a.name, breed: a.breed, age: a.age, weight: a.weight, sex: a.sex,
+                          price: item.auctionId ? item.price : a.price, image: a.image,
+                          location: a.location, description: a.description, health: a.health,
+                        }) }
+                      : item));
+                    showToast("Animal atualizado!");
+                    setView(view.returnTo === "detail" ? { name: "detail", animalId: existing.id } : { name: "tab", tab: "myanimals" });
+                    return;
+                  }
                   setAnimals((all) => [
                     { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
                     ...all,
@@ -589,6 +645,21 @@ function Index() {
           )}
         </main>
 
+        {animalToDelete && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onClick={() => setDeleteAnimalId(null)}>
+              <div role="alertdialog" aria-modal="true" aria-labelledby="delete-animal-title" className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <h2 id="delete-animal-title" className="text-lg font-bold text-stone-800">Excluir animal</h2>
+                <p className="mt-3 text-sm text-stone-700">{animalToDelete.status === "em_leilao"
+                  ? "Este animal está em leilão. Ao excluí-lo, o leilão será encerrado e todos os lances serão cancelados. Deseja continuar?"
+                  : "Tem certeza que deseja excluir este animal? Esta ação não poderá ser desfeita."}</p>
+                <div className="mt-5 flex gap-2">
+                  <button type="button" onClick={() => setDeleteAnimalId(null)} className="flex-1 rounded-lg border border-stone-300 py-2.5 text-sm font-semibold text-stone-700">Cancelar</button>
+                  <button type="button" onClick={confirmDelete} className="flex-1 rounded-lg bg-red-700 py-2.5 text-sm font-semibold text-white">Excluir</button>
+                </div>
+              </div>
+            </div>
+        )}
+
         {view.name !== "auth" && (
           <BottomNav
             current={view.name === "tab" ? view.tab : null}
@@ -620,7 +691,7 @@ function titleFor(view: View, animals: Animal[]): string {
   }
   if (view.name === "detail")
     return animals.find((a) => a.id === view.animalId)?.name ?? "Detalhes";
-  if (view.name === "addAnimal") return "Cadastrar animal";
+  if (view.name === "addAnimal") return view.animalId != null ? "Editar animal" : "Cadastrar animal";
   if (view.name === "producerSignup") return "Cadastro de Produtor";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
@@ -1239,6 +1310,9 @@ function PaymentPanel({
 // ---------- Detail + Bid + Payment ----------
 function DetailScreen({
   animal,
+  isOwner,
+  onEdit,
+  onDelete,
   bids,
   onBid,
   onPaid,
@@ -1248,6 +1322,9 @@ function DetailScreen({
   currentUserId,
 }: {
   animal: Animal;
+  isOwner: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
   bids: Bid[];
   onBid: (amount: number) => number;
   onPaid: (bidId: number) => void;
@@ -1326,6 +1403,13 @@ function DetailScreen({
             </span>
           </div>
         </div>
+
+        {isOwner && (
+          <div className="flex gap-2">
+            <button type="button" onClick={onEdit} className="flex-1 rounded-lg border border-stone-300 py-2 text-sm font-semibold text-stone-700">✏️ Editar</button>
+            <button type="button" onClick={onDelete} className="flex-1 rounded-lg border border-red-200 py-2 text-sm font-semibold text-red-700">🗑️ Excluir</button>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-2">
           <Stat label="Peso" value={`${animal.weight} kg`} />
@@ -1664,14 +1748,18 @@ function MyAnimalsScreen({
   user,
   animals,
   onAdd,
+  onEdit,
+  onDelete,
   onList,
 }: {
   user: User | null;
   animals: Animal[];
   onAdd: () => void;
+  onEdit: (id: number) => void;
+  onDelete: (id: number) => void;
   onList: (id: number, durationDays: number, startingPrice: number) => void;
 }) {
-  const mine = animals.filter((a) => a.seller === user?.fullName);
+  const mine = animals.filter((a) => !!user && (a.sellerId != null ? a.sellerId === user.id : a.seller === user.fullName));
   const [listingFor, setListingFor] = useState<Animal | null>(null);
 
   const statusBadge = (s: AnimalStatus) => {
@@ -1736,6 +1824,10 @@ function MyAnimalsScreen({
                 </div>
               </div>
 
+              <div className="flex gap-2">
+                <button type="button" onClick={() => onEdit(a.id)} className="flex-1 rounded-lg border border-stone-300 py-2 text-sm font-semibold text-stone-700">✏️ Editar</button>
+                <button type="button" onClick={() => onDelete(a.id)} className="flex-1 rounded-lg border border-red-200 py-2 text-sm font-semibold text-red-700">🗑️ Excluir</button>
+              </div>
               {(a.status === "nao_listado" || a.status === "cadastrado") && (
                 <button
                   onClick={() => setListingFor(a)}
@@ -1872,31 +1964,36 @@ function ListAuctionModal({
 
 function AddAnimalScreen({
   user,
+  animal,
   onSave,
 }: {
   user: User | null;
+  animal?: Animal;
   onSave: (a: Omit<Animal, "id">) => void;
 }) {
+  const auctionLocked = animal?.status === "em_leilao";
+  const [initialCity, initialState = ""] = animal?.location.split(", ") ?? ["", ""];
   const [f, setF] = useState({
-    name: "",
-    breed: "",
-    customBreed: "",
-    age: "",
-    weight: "",
-    price: "",
-    city: "",
-    state: "",
-    description: "",
-    image: "",
-    vaccines: "",
-    medications: "",
-    notes: "",
+    name: animal?.name ?? "",
+    breed: animal ? (BREEDS.some((b) => b === animal.breed) ? animal.breed : "Outro") : "",
+    customBreed: animal && !BREEDS.some((b) => b === animal.breed) ? animal.breed : "",
+    age: animal ? String(animal.age) : "",
+    weight: animal ? String(animal.weight) : "",
+    sex: animal?.sex ?? "",
+    price: animal ? String(animal.price) : "",
+    city: initialCity,
+    state: initialState,
+    description: animal?.description ?? "",
+    image: animal?.image ?? "",
+    vaccines: animal?.health.vaccines.join(", ") ?? "",
+    medications: animal?.health.medications.join(", ") ?? "",
+    notes: animal?.health.notes ?? "",
   });
   const upd = (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((p) => ({ ...p, [k]: e.target.value }));
 
-  const [preview, setPreview] = useState<string>("");
+  const [preview, setPreview] = useState<string>(animal?.image ?? "");
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1911,7 +2008,7 @@ function AddAnimalScreen({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const location = `${f.city.trim()}, ${f.state}`;
+    const location = `${f.city.trim().replace(/,\s*[A-Z]{2}$/i, "")}, ${f.state}`;
     const cap = (s: string) =>
       s.trim().replace(/\s+/g, " ").split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
     const breed = f.breed === "Outro" ? cap(f.customBreed) : f.breed;
@@ -1921,18 +2018,19 @@ function AddAnimalScreen({
       breed,
       age: Number(f.age) || 0,
       weight: Number(f.weight) || 0,
+      sex: f.sex,
       price: Number(f.price) || 1000,
       image: f.image || "https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=800&q=80",
       location,
-      seller: user?.fullName ?? "Vendedor",
-      farm: "Fazenda própria",
+      seller: animal?.seller ?? user?.fullName ?? "Vendedor",
+      farm: animal?.farm ?? user?.farmName ?? "Fazenda própria",
       description: f.description,
       health: {
         vaccines: f.vaccines.split(",").map((s) => s.trim()).filter(Boolean),
         medications: f.medications.split(",").map((s) => s.trim()).filter(Boolean),
         notes: f.notes,
       },
-      status: "nao_listado",
+      status: animal?.status ?? "nao_listado",
     });
   };
 
@@ -1952,7 +2050,8 @@ function AddAnimalScreen({
         </div>
       </label>
 
-      <Field label="Nome / Identificação" value={f.name} onChange={upd("name")} required />
+       <fieldset disabled={auctionLocked} className="space-y-3 disabled:opacity-60">
+       <Field label="Nome / Identificação" value={f.name} onChange={upd("name")} required />
 
       <label className="block">
         <span className="text-xs font-medium text-stone-600">Raça</span>
@@ -1986,10 +2085,12 @@ function AddAnimalScreen({
         <Field label="Idade (anos)" type="number" value={f.age} onChange={upd("age")} />
         <Field label="Peso (kg)" type="number" value={f.weight} onChange={upd("weight")} />
       </div>
+       <label className="block"><span className="text-xs font-medium text-stone-600">Sexo</span><select value={f.sex} onChange={upd("sex")} className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm"><option value="">Não informado</option><option value="Macho">Macho</option><option value="Fêmea">Fêmea</option></select></label>
       <Field label="Preço inicial (R$)" type="number" value={f.price} onChange={upd("price")} required />
+       </fieldset>
 
       <div className="grid grid-cols-[1fr_90px] gap-3">
-        <Field label="Cidade" value={f.city} onChange={upd("city")} placeholder="Cidade" />
+        <Field label="Cidade" value={f.city} onChange={upd("city")} placeholder="Cidade" required />
         <label className="block">
           <span className="text-xs font-medium text-stone-600">UF</span>
           <select
@@ -2021,7 +2122,7 @@ function AddAnimalScreen({
         className="w-full rounded-lg py-3 font-semibold text-white"
         style={{ backgroundColor: PRIMARY }}
       >
-        Cadastrar animal
+        {animal ? "Salvar alterações" : "Cadastrar animal"}
       </button>
     </form>
   );
