@@ -253,6 +253,7 @@ function Index() {
   const [toast, setToast] = useState<string>("");
   const [deleteAnimalId, setDeleteAnimalId] = useState<number | null>(null);
   const animalToDelete = animals.find((a) => a.id === deleteAnimalId);
+  const detailAnimal = view.name === "detail" ? animals.find((a) => a.id === view.animalId) : undefined;
 
   const ownsAnimal = (a: Animal) => !!user && (a.sellerId != null ? a.sellerId === user.id : a.seller === user.fullName);
   const requestDelete = (id: number) => {
@@ -430,10 +431,10 @@ function Index() {
             />
           )}
 
-          {view.name === "detail" && animals.some((a) => a.id === view.animalId) && (
+          {view.name === "detail" && detailAnimal && (
             <DetailScreen
-              animal={animals.find((a) => a.id === view.animalId)!}
-              isOwner={ownsAnimal(animals.find((a) => a.id === view.animalId)!)}
+              animal={detailAnimal}
+              isOwner={ownsAnimal(detailAnimal)}
               onEdit={() => setView({ name: "addAnimal", animalId: view.animalId, returnTo: "detail" })}
               onDelete={() => requestDelete(view.animalId)}
               bids={bids}
