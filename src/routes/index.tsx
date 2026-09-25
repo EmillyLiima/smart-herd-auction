@@ -4,6 +4,16 @@ import logo from "@/assets/agrobov-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Index,
+  head: () => ({
+    meta: [
+      { title: "Agrobov | Leilões de gado" },
+      { name: "description", content: "Encontre animais em leilão, acompanhe lances e gerencie seus animais na Agrobov." },
+      { property: "og:title", content: "Agrobov | Leilões de gado" },
+      { property: "og:description", content: "Encontre animais em leilão, acompanhe lances e gerencie seus animais na Agrobov." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
 });
 
 // ---------- Types ----------
@@ -12,7 +22,7 @@ type View =
   | { name: "auth" }
   | { name: "tab"; tab: Tab }
   | { name: "detail"; animalId: number }
-  | { name: "addAnimal" }
+  | { name: "addAnimal"; animalId?: number; returnTo?: "detail" | "myanimals" }
   | { name: "producerSignup" }
   | { name: "editProfile" }
   | { name: "addCard" }
@@ -36,6 +46,7 @@ type Animal = {
   breed: string;
   age: number;
   weight: number;
+  sex?: string;
   price: number;
   image: string;
   location: string;
@@ -240,6 +251,25 @@ function Index() {
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [paidShipmentId, setPaidShipmentId] = useState<number | null>(null);
   const [toast, setToast] = useState<string>("");
+  const [deleteAnimalId, setDeleteAnimalId] = useState<number | null>(null);
+
+  const ownsAnimal = (a: Animal) => !!user && (a.sellerId != null ? a.sellerId === user.id : a.seller === user.fullName);
+  const requestDelete = (id: number) => {
+    const animal = animals.find((a) => a.id === id);
+    if (animal && ownsAnimal(animal)) setDeleteAnimalId(id);
+  };
+  const confirmDelete = () => {
+    const id = deleteAnimalId;
+    if (id == null || !animals.some((a) => a.id === id && ownsAnimal(a))) return;
+    setAnimals((all) => all.filter((a) => a.id !== id));
+    setAuctions((all) => all.filter((a) => a.animalId !== id));
+    setBids((all) => all.filter((b) => b.animalId !== id));
+    setShipments((all) => all.filter((s) => s.animalId !== id));
+    setPaidShipmentId(null);
+    setDeleteAnimalId(null);
+    setView({ name: "tab", tab: "myanimals" });
+    showToast("Animal excluído.");
+  };
 
   const showToast = (m: string) => {
     setToast(m);
@@ -342,6 +372,8 @@ function Index() {
               user={user}
               animals={animals}
               onAdd={() => setView({ name: "addAnimal" })}
+              onEdit={(id) => setView({ name: "addAnimal", animalId: id, returnTo: "myanimals" })}
+              onDelete={requestDelete}
               onList={(id, durationDays, startingPrice) => {
                 const auctionId = Date.now();
                 const startDate = Date.now();
@@ -397,9 +429,12 @@ function Index() {
             />
           )}
 
-          {view.name === "detail" && (
+          {view.name === "detail" && animals.some((a) => a.id === view.animalId) && (
             <DetailScreen
               animal={animals.find((a) => a.id === view.animalId)!}
+              isOwner={ownsAnimal(animals.find((a) => a.id === view.animalId)!)}
+              onEdit={() => setView({ name: "addAnimal", animalId: view.animalId, returnTo: "detail" })}
+              onDelete={() => requestDelete(view.animalId)}
               bids={bids}
               currentUserId={user?.id ?? 0}
               paidShipmentId={paidShipmentId}
@@ -453,8 +488,27 @@ function Index() {
           {view.name === "addAnimal" && (
             user?.isProducer ? (
               <AddAnimalScreen
+                key={view.animalId ?? "new"}
                 user={user}
+                animal={view.animalId == null ? undefined : animals.find((a) => a.id === view.animalId && ownsAnimal(a))}
                 onSave={(a) => {
+                  if (view.name === "addAnimal" && view.animalId != null) {
+                    const existing = animals.find((item) => item.id === view.animalId && ownsAnimal(item));
+                    if (!existing) return;
+                    const active = existing.status === "em_leilao";
+                    setAnimals((all) => all.map((item) => item.id === existing.id
+                      ? { ...item, ...(active ? {
+                          description: a.description, image: a.image, location: a.location, health: a.health,
+                        } : {
+                          name: a.name, breed: a.breed, age: a.age, weight: a.weight, sex: a.sex,
+                          price: item.auctionId ? item.price : a.price, image: a.image,
+                          location: a.location, description: a.description, health: a.health,
+                        }) }
+                      : item));
+                    showToast("Animal atualizado!");
+                    setView(view.returnTo === "detail" ? { name: "detail", animalId: existing.id } : { name: "tab", tab: "myanimals" });
+                    return;
+                  }
                   setAnimals((all) => [
                     { ...a, id: Date.now(), sellerId: user?.id, status: "cadastrado" },
                     ...all,
@@ -589,6 +643,24 @@ function Index() {
           )}
         </main>
 
+        {deleteAnimalId != null && (() => {
+          const selected = animals.find((a) => a.id === deleteAnimalId);
+          return selected ? (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onClick={() => setDeleteAnimalId(null)}>
+              <div role="alertdialog" aria-modal="true" aria-labelledby="delete-animal-title" className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <h2 id="delete-animal-title" className="text-lg font-bold text-stone-800">Excluir animal</h2>
+                <p className="mt-3 text-sm text-stone-700">{selected.status === "em_leilao"
+                  ? "Este animal está em leilão. Ao excluí-lo, o leilão será encerrado e todos os lances serão cancelados. Deseja continuar?"
+                  : "Tem certeza que deseja excluir este animal? Esta ação não poderá ser desfeita."}</p>
+                <div className="mt-5 flex gap-2">
+                  <button type="button" onClick={() => setDeleteAnimalId(null)} className="flex-1 rounded-lg border border-stone-300 py-2.5 text-sm font-semibold text-stone-700">Cancelar</button>
+                  <button type="button" onClick={confirmDelete} className="flex-1 rounded-lg bg-red-700 py-2.5 text-sm font-semibold text-white">Excluir</button>
+                </div>
+              </div>
+            </div>
+          ) : null;
+        })()}
+
         {view.name !== "auth" && (
           <BottomNav
             current={view.name === "tab" ? view.tab : null}
@@ -620,7 +692,7 @@ function titleFor(view: View, animals: Animal[]): string {
   }
   if (view.name === "detail")
     return animals.find((a) => a.id === view.animalId)?.name ?? "Detalhes";
-  if (view.name === "addAnimal") return "Cadastrar animal";
+  if (view.name === "addAnimal") return view.animalId != null ? "Editar animal" : "Cadastrar animal";
   if (view.name === "producerSignup") return "Cadastro de Produtor";
   if (view.name === "editProfile") return "Editar perfil";
   if (view.name === "addCard") return "Adicionar cartão";
