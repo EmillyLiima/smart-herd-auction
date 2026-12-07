@@ -1,4 +1,12 @@
-# Agrobov.1
+# AgroBov · Leilões de gado
+
+Protótipo de leilões de gado. O usuário pode consultar os dados de um lote, dar um lance e acompanhar o pagamento simulado e as etapas de entrega.
+
+Desenvolvi a interface e os fluxos do aplicativo em React e TypeScript, com apoio do Lovable na prototipação. O projeto utiliza Supabase.
+
+<details>
+<summary>Briefing original do protótipo</summary>
+
 
 Create a complete mobile app for cattle auction (livestock auction), fully functional from the start.
 
@@ -68,6 +76,8 @@ DESIGN:
 
 The app must be ready to use and visually consistent from the start.
 
+</details>
+
 This project was built with [Lovable](https://lovable.dev).
 
 **Live app**: https://smart-herd-auction.lovable.app
@@ -85,8 +95,8 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
+git clone https://github.com/EmillyLiima/smart-herd-auction.git
+cd smart-herd-auction
 npm i
 npm run dev
 ```
